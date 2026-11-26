@@ -1,23 +1,36 @@
-﻿Add-Type -AssemblyName System.Windows.Forms
-Add-Type -AssemblyName System.Drawing
+﻿Add-Type -AssemblyName PresentationFramework
+Add-Type -AssemblyName PresentationCore
+Add-Type -AssemblyName WindowsBase
+Add-Type -AssemblyName System.Windows.Forms
 
 try {
-    Add-Type -TypeDefinition @"
+    Add-Type -TypeDefinition @'
+using System;
 using System.Runtime.InteropServices;
 
-public static class DpiAwareness {
-    [DllImport("user32.dll")]
-    public static extern bool SetProcessDPIAware();
+public static class Win11Dwm {
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = true)]
+    public static extern int SetCurrentProcessExplicitAppUserModelID(string AppID);
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    public static extern IntPtr SendMessage(IntPtr hWnd, int Msg, IntPtr wParam, IntPtr lParam);
 }
-"@
-    [void][DpiAwareness]::SetProcessDPIAware()
+'@
+    [void][Win11Dwm]::SetCurrentProcessExplicitAppUserModelID('ScoopHelper.DesktopApp')
 }
 catch {
 }
 
-[System.Windows.Forms.Application]::EnableVisualStyles()
-
-$script:BaseDir = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
+$script:BaseDir = if (-not [string]::IsNullOrWhiteSpace($env:SCOOP_HELPER_BASE_DIR)) {
+    $env:SCOOP_HELPER_BASE_DIR
+} elseif ($PSScriptRoot) {
+    $PSScriptRoot
+} else {
+    Split-Path -Parent $MyInvocation.MyCommand.Path
+}
 $script:LogDir = Join-Path $script:BaseDir 'logs'
 [void][System.IO.Directory]::CreateDirectory($script:LogDir)
 
@@ -25,146 +38,175 @@ $script:CurrentProcess = $null
 $script:CurrentLogPath = $null
 $script:CurrentLogPosition = 0
 $script:OutputTimer = $null
+$script:SelectedCommand = $null
+$script:NavButtons = New-Object System.Collections.Generic.List[System.Windows.Controls.Button]
 
 $script:Commands = @(
     [pscustomobject]@{
+        Category = '软件管理'
         Name = '搜索软件'
         Command = 'scoop search {query}'
-        Description = '按关键词搜索 Scoop 软件包。'
+        Description = '按关键词搜索可用 Scoop 软件包。'
         Required = @('query')
         Confirm = $false
     },
     [pscustomobject]@{
+        Category = '软件管理'
         Name = '安装软件'
         Command = 'scoop install {app}'
-        Description = '安装一个软件，例如 git、7zip、vscode。'
+        Description = '安装一个或多个软件，例如 git 7zip vscode（多个用空格分隔）。'
         Required = @('app')
+        MultiApp = $true
         Confirm = $false
     },
     [pscustomobject]@{
+        Category = '软件管理'
         Name = '卸载软件'
         Command = 'scoop uninstall {app}'
-        Description = '卸载指定软件。'
+        Description = '卸载指定软件（多个用空格分隔）。'
         Required = @('app')
+        MultiApp = $true
         Confirm = $true
     },
     [pscustomobject]@{
+        Category = '软件管理'
         Name = '查看已安装'
         Command = 'scoop list'
-        Description = '列出已经安装的软件。'
+        Description = '列出当前已安装的所有软件及版本。'
         Required = @()
         Confirm = $false
     },
     [pscustomobject]@{
+        Category = '软件管理'
         Name = '查看软件信息'
         Command = 'scoop info {app}'
-        Description = '查看指定软件的版本、主页和安装信息。'
+        Description = '查看指定软件的版本、主页、安装路径与依赖信息。'
         Required = @('app')
         Confirm = $false
     },
     [pscustomobject]@{
+        Category = '软件管理'
         Name = '打开软件主页'
         Command = 'scoop home {app}'
-        Description = '在浏览器中打开软件主页。'
+        Description = '在默认浏览器中打开软件官方主页。'
         Required = @('app')
         Confirm = $false
     },
     [pscustomobject]@{
+        Category = '更新与维护'
         Name = '检查可更新'
         Command = 'scoop status'
-        Description = '检查哪些软件可以更新。'
+        Description = '检查已安装软件中哪些有新版本可用。'
         Required = @()
         Confirm = $false
     },
     [pscustomobject]@{
+        Category = '更新与维护'
         Name = '更新 Scoop 自身'
         Command = 'scoop update'
-        Description = '更新 Scoop 和 bucket 索引。'
+        Description = '更新 Scoop 核心及所有已添加的 bucket 索引。'
         Required = @()
         Confirm = $false
     },
     [pscustomobject]@{
+        Category = '更新与维护'
         Name = '更新指定软件'
         Command = 'scoop update {app}'
-        Description = '更新一个指定软件。'
+        Description = '更新一个或多个指定软件（多个用空格分隔）。'
         Required = @('app')
+        MultiApp = $true
         Confirm = $false
     },
     [pscustomobject]@{
+        Category = '更新与维护'
         Name = '更新全部软件'
         Command = 'scoop update *'
-        Description = '更新所有已经安装的软件。'
+        Description = '一键更新所有已经安装的软件到最新版本。'
         Required = @()
         Confirm = $false
     },
     [pscustomobject]@{
+        Category = '更新与维护'
         Name = '清理旧版本'
         Command = 'scoop cleanup *'
-        Description = '删除所有软件的旧版本文件。'
+        Description = '删除所有软件保留的旧版本目录，释放磁盘空间。'
         Required = @()
         Confirm = $true
     },
     [pscustomobject]@{
+        Category = '更新与维护'
         Name = '清理下载缓存'
         Command = 'scoop cache rm *'
-        Description = '删除 Scoop 下载缓存。'
+        Description = '删除 Scoop 缓存的安装包文件。'
         Required = @()
         Confirm = $true
     },
     [pscustomobject]@{
-        Name = '自检'
+        Category = '更新与维护'
+        Name = '环境自检'
         Command = 'scoop checkup'
-        Description = '检查 Scoop 环境是否存在常见问题。'
+        Description = '检查当前 Scoop 运行环境是否存在常见问题。'
         Required = @()
         Confirm = $false
     },
     [pscustomobject]@{
+        Category = 'Bucket 管理'
         Name = '列出 Bucket'
         Command = 'scoop bucket list'
-        Description = '查看当前已经添加的 bucket。'
+        Description = '查看当前已经添加的所有软件源（bucket）。'
         Required = @()
         Confirm = $false
     },
     [pscustomobject]@{
+        Category = 'Bucket 管理'
         Name = '查看可用 Bucket'
         Command = 'scoop bucket known'
-        Description = '查看 Scoop 官方知道的 bucket 名称。'
+        Description = '查看 Scoop 官方收录的常用 bucket 列表。'
         Required = @()
         Confirm = $false
     },
     [pscustomobject]@{
+        Category = 'Bucket 管理'
         Name = '添加 Bucket'
-        Command = 'scoop bucket add {bucket}'
-        Description = '添加 bucket，例如 extras、versions、nerd-fonts。'
+        Command = 'scoop bucket add {bucket} {repo}'
+        Description = '添加官方 bucket（如 extras）或第三方源（填写仓库地址，或直接粘贴 "scoop bucket add 名称 仓库地址"）。'
         Required = @('bucket')
+        Optional = @('repo')
         Confirm = $false
     },
     [pscustomobject]@{
+        Category = 'Bucket 管理'
         Name = '删除 Bucket'
         Command = 'scoop bucket rm {bucket}'
-        Description = '删除指定 bucket。'
+        Description = '移除指定的 bucket 软件源。'
         Required = @('bucket')
         Confirm = $true
     },
     [pscustomobject]@{
+        Category = '版本控制'
         Name = '锁定软件版本'
         Command = 'scoop hold {app}'
-        Description = '锁定指定软件，避免被自动更新。'
+        Description = '锁定指定软件，防止在更新全部时被自动升级（多个用空格分隔）。'
         Required = @('app')
+        MultiApp = $true
         Confirm = $false
     },
     [pscustomobject]@{
+        Category = '版本控制'
         Name = '取消锁定版本'
         Command = 'scoop unhold {app}'
-        Description = '取消指定软件的版本锁定。'
+        Description = '解除指定软件的版本锁定（多个用空格分隔）。'
         Required = @('app')
+        MultiApp = $true
         Confirm = $false
     },
     [pscustomobject]@{
-        Name = '切换软件版本'
+        Category = '版本控制'
+        Name = '切换/重置版本'
         Command = 'scoop reset {app}'
-        Description = '重置软件 shim，常用于切换版本后修复命令入口。'
+        Description = '重置软件 shim 入口，常用于切换版本后修复命令指向（多个用空格分隔）。'
         Required = @('app')
+        MultiApp = $true
         Confirm = $false
     }
 )
@@ -183,65 +225,119 @@ function Escape-Arg {
     return "'" + ($Value -replace "'", "''") + "'"
 }
 
+function Strip-MatchingCommandPrefix {
+    param(
+        [string]$Value,
+        [string]$CommandTemplate
+    )
+
+    $trimmed = $Value.Trim()
+    if ([string]::IsNullOrWhiteSpace($trimmed)) {
+        return ''
+    }
+
+    $trimmed = $trimmed -replace '^[>$]\s*', ''
+
+    $prefix = ($CommandTemplate -replace '\s*\{[^}]+\}.*$', '').Trim()
+    if (-not [string]::IsNullOrWhiteSpace($prefix)) {
+        $escapedPrefix = [regex]::Escape($prefix) -replace '\\ ', '\s+'
+        if ($trimmed -match "^(?i)$escapedPrefix(?:\s+(.*))?$") {
+            if ($null -ne $Matches[1]) {
+                return $Matches[1].Trim()
+            }
+            return ''
+        }
+    }
+
+    return $trimmed
+}
+
+function Split-TokenList {
+    param([string]$Value)
+
+    if ([string]::IsNullOrWhiteSpace($Value)) {
+        return @()
+    }
+
+    $tokens = New-Object System.Collections.Generic.List[string]
+    foreach ($m in [regex]::Matches($Value, '"([^"]*)"|''([^'']*)''|(\S+)')) {
+        if ($m.Groups[1].Success) {
+            $tokens.Add($m.Groups[1].Value)
+        }
+        elseif ($m.Groups[2].Success) {
+            $tokens.Add($m.Groups[2].Value)
+        }
+        elseif ($m.Groups[3].Success) {
+            $tokens.Add($m.Groups[3].Value)
+        }
+    }
+    return $tokens.ToArray()
+}
+
+function Get-NormalizedValues {
+    param(
+        [pscustomobject]$CommandInfo,
+        [hashtable]$RawValues
+    )
+
+    $app = if ($RawValues.ContainsKey('app')) { [string]$RawValues['app'] } else { '' }
+    $query = if ($RawValues.ContainsKey('query')) { [string]$RawValues['query'] } else { '' }
+    $bucket = if ($RawValues.ContainsKey('bucket')) { [string]$RawValues['bucket'] } else { '' }
+    $repo = if ($RawValues.ContainsKey('repo')) { [string]$RawValues['repo'] } else { '' }
+
+    if ($CommandInfo.Required -contains 'app') {
+        $app = Strip-MatchingCommandPrefix $app $CommandInfo.Command
+    }
+    if ($CommandInfo.Required -contains 'query') {
+        $query = Strip-MatchingCommandPrefix $query $CommandInfo.Command
+    }
+    if ($CommandInfo.Required -contains 'bucket') {
+        $bucket = Strip-MatchingCommandPrefix $bucket $CommandInfo.Command
+        $repo = $repo.Trim()
+
+        if (($CommandInfo.Command -like '* {repo}*') -and [string]::IsNullOrWhiteSpace($repo)) {
+            $bucketTokens = @(Split-TokenList $bucket)
+            if ($bucketTokens.Count -ge 2) {
+                $bucket = $bucketTokens[0]
+                $repo = $bucketTokens[1]
+            }
+        }
+    }
+
+    return @{
+        app = $app
+        query = $query
+        bucket = $bucket
+        repo = $repo
+    }
+}
+
 function New-CommandText {
     param(
         [pscustomobject]$CommandInfo,
         [hashtable]$Values
     )
 
+    $normalized = Get-NormalizedValues $CommandInfo $Values
     $text = $CommandInfo.Command
-    foreach ($key in @('app', 'query', 'bucket')) {
+
+    foreach ($key in @('app', 'query', 'bucket', 'repo')) {
         $replacement = ''
-        if ($Values.ContainsKey($key)) {
-            $replacement = Escape-Arg $Values[$key]
+        $val = $normalized[$key]
+        if (-not [string]::IsNullOrWhiteSpace($val)) {
+            if ($key -eq 'app' -and $CommandInfo.PSObject.Properties['MultiApp'] -and $CommandInfo.MultiApp) {
+                $tokens = @(Split-TokenList $val)
+                $escapedTokens = foreach ($t in $tokens) { Escape-Arg $t }
+                $replacement = ($escapedTokens -join ' ')
+            }
+            else {
+                $replacement = Escape-Arg $val
+            }
         }
         $text = $text.Replace("{$key}", $replacement)
     }
 
     return ($text -replace '\s+', ' ').Trim()
-}
-
-function Set-FieldState {
-    param([pscustomobject]$CommandInfo)
-
-    $required = @($CommandInfo.Required)
-    $appText.Enabled = $required -contains 'app'
-    $queryText.Enabled = $required -contains 'query'
-    $bucketText.Enabled = $required -contains 'bucket'
-
-    $descriptionText.Text = $CommandInfo.Description
-}
-
-function Update-Preview {
-    if ($commandList.SelectedIndex -lt 0) {
-        $previewText.Text = ''
-        return
-    }
-
-    $values = @{
-        app = $appText.Text.Trim()
-        query = $queryText.Text.Trim()
-        bucket = $bucketText.Text.Trim()
-    }
-    $previewText.Text = New-CommandText $script:Commands[$commandList.SelectedIndex] $values
-}
-
-function Append-Output {
-    param([string]$Text)
-
-    if ([string]::IsNullOrEmpty($Text)) {
-        return
-    }
-
-    $outputText.AppendText($Text + [Environment]::NewLine)
-}
-
-function Set-RunningState {
-    param([bool]$IsRunning)
-
-    $runButton.Enabled = -not $IsRunning
-    $copyButton.Enabled = -not $IsRunning
-    $statusLabel.Text = if ($IsRunning) { '正在执行...' } else { '就绪' }
 }
 
 function ConvertTo-PowerShellSingleQuotedString {
@@ -284,13 +380,852 @@ function Read-NewLogText {
     }
 }
 
+[xml]$xaml = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Scoop 助手"
+        Width="1080" Height="740"
+        MinWidth="900" MinHeight="620"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        BorderThickness="0"
+        Background="#F4F6F9"
+        FontFamily="Microsoft YaHei UI"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="38"
+                      ResizeBorderThickness="6"
+                      GlassFrameThickness="0"
+                      CornerRadius="0"
+                      UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <Style x:Key="DarkScrollBarThumbStyle" TargetType="Thumb">
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border x:Name="ThumbBd" Background="#3B475E" CornerRadius="3" Margin="1"/>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ThumbBd" Property="Background" Value="#526280"/>
+                            </Trigger>
+                            <Trigger Property="IsDragging" Value="True">
+                                <Setter TargetName="ThumbBd" Property="Background" Value="#64748B"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DarkScrollBarStyle" TargetType="ScrollBar">
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Width" Value="8"/>
+            <Setter Property="MinWidth" Value="8"/>
+            <Style.Triggers>
+                <Trigger Property="Orientation" Value="Horizontal">
+                    <Setter Property="Width" Value="Auto"/>
+                    <Setter Property="MinWidth" Value="0"/>
+                    <Setter Property="Height" Value="8"/>
+                    <Setter Property="MinHeight" Value="8"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ScrollBar">
+                                <Grid Background="Transparent">
+                                    <Track x:Name="PART_Track" IsDirectionReversed="False">
+                                        <Track.DecreaseRepeatButton>
+                                            <RepeatButton Command="ScrollBar.PageLeftCommand" Opacity="0" Focusable="False"/>
+                                        </Track.DecreaseRepeatButton>
+                                        <Track.Thumb>
+                                            <Thumb Style="{StaticResource DarkScrollBarThumbStyle}"/>
+                                        </Track.Thumb>
+                                        <Track.IncreaseRepeatButton>
+                                            <RepeatButton Command="ScrollBar.PageRightCommand" Opacity="0" Focusable="False"/>
+                                        </Track.IncreaseRepeatButton>
+                                    </Track>
+                                </Grid>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Trigger>
+                <Trigger Property="Orientation" Value="Vertical">
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ScrollBar">
+                                <Grid Background="Transparent">
+                                    <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                        <Track.DecreaseRepeatButton>
+                                            <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/>
+                                        </Track.DecreaseRepeatButton>
+                                        <Track.Thumb>
+                                            <Thumb Style="{StaticResource DarkScrollBarThumbStyle}"/>
+                                        </Track.Thumb>
+                                        <Track.IncreaseRepeatButton>
+                                            <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False"/>
+                                        </Track.IncreaseRepeatButton>
+                                    </Track>
+                                </Grid>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="TitleBarButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="42"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#475569"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#E2E8F0"/>
+                                <Setter Property="Foreground" Value="#0F172A"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CloseButtonStyle" TargetType="Button" BasedOn="{StaticResource TitleBarButtonStyle}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#EF4444"/>
+                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SidebarNavButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#CBD5E1"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="12,6.5"/>
+            <Setter Property="Margin" Value="8,1,8,1"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="4"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border x:Name="AccentBar" Width="3" Height="14" CornerRadius="1.5" Background="Transparent" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <ContentPresenter Grid.Column="1" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#293244"/>
+                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="Tag" Value="Selected">
+                                <Setter TargetName="Bd" Property="Background" Value="#2563EB"/>
+                                <Setter TargetName="AccentBar" Property="Background" Value="#93C5FD"/>
+                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PrimaryButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#2563EB"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="18,8"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#1D4ED8"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Background" Value="#93C5FD"/>
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DangerButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#DC2626"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="14,8"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#B91C1C"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Background" Value="#E2E8F0"/>
+                                <Setter Property="Foreground" Value="#94A3B8"/>
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SecondaryButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#FFFFFF"/>
+            <Setter Property="Foreground" Value="#334155"/>
+            <Setter Property="BorderBrush" Value="#CBD5E1"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="14,7"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#F1F5F9"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#94A3B8"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Background" Value="#F8FAFC"/>
+                                <Setter Property="Foreground" Value="#94A3B8"/>
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ModernInputStyle" TargetType="TextBox">
+            <Setter Property="Background" Value="#FFFFFF"/>
+            <Setter Property="Foreground" Value="#0F172A"/>
+            <Setter Property="BorderBrush" Value="#CBD5E1"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="2,0" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#2563EB"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid x:Name="RootGrid">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="250"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Left Sidebar -->
+        <Border Grid.Column="0" Background="#1E2430">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- Brand Header -->
+                <StackPanel Grid.Row="0" Margin="18,16,18,12">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="28" Height="28" CornerRadius="7" Background="#2563EB" Margin="0,0,10,0">
+                            <TextBlock Text="S" Foreground="#FFFFFF" FontWeight="Bold" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Scoop 助手" Foreground="#F8FAFC" FontSize="16" FontWeight="Bold"/>
+                            <TextBlock Text="Windows 软件包管理面板" Foreground="#94A3B8" FontSize="11"/>
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Sidebar Filter -->
+                <Border Grid.Row="1" Margin="12,0,12,10" Background="#293244" CornerRadius="6" BorderBrush="#334155" BorderThickness="1">
+                    <Grid>
+                        <TextBox x:Name="SidebarFilterBox" Background="Transparent" Foreground="#F1F5F9" CaretBrush="#F1F5F9" BorderThickness="0" Padding="10,6" FontSize="12"/>
+                        <TextBlock x:Name="SidebarFilterHint" Text="筛选命令..." Foreground="#64748B" FontSize="12" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                    </Grid>
+                </Border>
+
+                <!-- Navigation List -->
+                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,2,0">
+                    <ScrollViewer.Resources>
+                        <Style TargetType="ScrollBar" BasedOn="{StaticResource DarkScrollBarStyle}"/>
+                    </ScrollViewer.Resources>
+                    <StackPanel x:Name="NavContainer" Margin="0,0,0,12"/>
+                </ScrollViewer>
+
+                <!-- Sidebar Footer -->
+                <Border Grid.Row="3" BorderBrush="#2D3748" BorderThickness="0,1,0,0" Padding="14,10">
+                    <TextBlock x:Name="SidebarFooterText" Text="共 20 项常用操作" Foreground="#64748B" FontSize="11"/>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- Right Column: Custom TitleBar + Main Content -->
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="38"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- Integrated Caption Bar -->
+            <Grid Grid.Row="0" Background="Transparent">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                    <Button x:Name="MinButton" Width="46" Style="{StaticResource TitleBarButtonStyle}" ToolTip="最小化">
+                        <Path Data="M 0,5 L 10,5" Width="10" Height="10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.1" SnapsToDevicePixels="True"/>
+                    </Button>
+                    <Button x:Name="MaxButton" Width="46" Style="{StaticResource TitleBarButtonStyle}" ToolTip="最大化 / 还原">
+                        <Path x:Name="MaxButtonIcon" Data="M 0.5,0.5 L 9.5,0.5 L 9.5,9.5 L 0.5,9.5 Z" Width="10" Height="10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.1" SnapsToDevicePixels="True"/>
+                    </Button>
+                    <Button x:Name="CloseButton" Width="46" Style="{StaticResource CloseButtonStyle}" ToolTip="关闭">
+                        <Path Data="M 0.5,0.5 L 9.5,9.5 M 9.5,0.5 L 0.5,9.5" Width="10" Height="10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.1" SnapsToDevicePixels="True"/>
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <!-- Right Main Content -->
+            <Grid Grid.Row="1" Margin="18,4,18,12">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Command Config Card -->
+            <Border Grid.Row="0" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="20,16" Margin="0,0,0,14">
+                <StackPanel>
+                    <!-- Header -->
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="CommandTitleText" Text="搜索软件" FontSize="19" FontWeight="Bold" Foreground="#0F172A" VerticalAlignment="Center"/>
+                            <Border x:Name="CategoryBadge" Background="#EFF6FF" CornerRadius="4" Padding="8,3" Margin="10,0,0,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="CategoryBadgeText" Text="软件管理" Foreground="#1D4ED8" FontSize="11" FontWeight="SemiBold"/>
+                            </Border>
+                            <Border x:Name="DangerBadge" Background="#FEF3C7" CornerRadius="4" Padding="8,3" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
+                                <TextBlock Text="需确认操作" Foreground="#B45309" FontSize="11" FontWeight="SemiBold"/>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock x:Name="DescriptionText" Text="按关键词搜索可用 Scoop 软件包。" Foreground="#475569" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,14"/>
+
+                    <!-- Dynamic Parameter Fields -->
+                    <StackPanel x:Name="ParamsPanel" Margin="0,0,0,12">
+                        <!-- App Field -->
+                        <Grid x:Name="AppRow" Margin="0,0,0,8" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="96"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="软件名称" Foreground="#334155" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <Grid Grid.Column="1">
+                                <TextBox x:Name="AppTextBox" Style="{StaticResource ModernInputStyle}"/>
+                                <TextBlock x:Name="AppHint" Text="例如：git 7zip vscode（多个可用空格分隔，或直接粘贴 scoop 命令）" Foreground="#94A3B8" FontSize="12" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                            </Grid>
+                        </Grid>
+
+                        <!-- Query Field -->
+                        <Grid x:Name="QueryRow" Margin="0,0,0,8" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="96"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="搜索关键词" Foreground="#334155" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <Grid Grid.Column="1">
+                                <TextBox x:Name="QueryTextBox" Style="{StaticResource ModernInputStyle}"/>
+                                <TextBlock x:Name="QueryHint" Text="输入软件名或关键词，例如：python、ffmpeg" Foreground="#94A3B8" FontSize="12" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                            </Grid>
+                        </Grid>
+
+                        <!-- Bucket Field -->
+                        <Grid x:Name="BucketRow" Margin="0,0,0,8" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="96"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Bucket 名称" Foreground="#334155" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <Grid Grid.Column="1">
+                                <TextBox x:Name="BucketTextBox" Style="{StaticResource ModernInputStyle}"/>
+                                <TextBlock x:Name="BucketHint" Text="例如：extras，或直接粘贴 scoop bucket add 名称 仓库地址" Foreground="#94A3B8" FontSize="12" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                            </Grid>
+                        </Grid>
+
+                        <!-- Repo Field -->
+                        <Grid x:Name="RepoRow" Margin="0,0,0,8" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="96"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="仓库地址" Foreground="#334155" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <Grid Grid.Column="1">
+                                <TextBox x:Name="RepoTextBox" Style="{StaticResource ModernInputStyle}"/>
+                                <TextBlock x:Name="RepoHint" Text="可选：第三方 bucket 的 Git 仓库 URL（官方 bucket 留空即可）" Foreground="#94A3B8" FontSize="12" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                            </Grid>
+                        </Grid>
+                    </StackPanel>
+
+                    <!-- Preview Pill -->
+                    <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,0,14">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Background="#E2E8F0" CornerRadius="4" Padding="6,2" Margin="0,0,10,0" VerticalAlignment="Center">
+                                <TextBlock Text="将执行" Foreground="#475569" FontSize="11" FontWeight="SemiBold"/>
+                            </Border>
+                            <TextBox x:Name="PreviewTextBox" Grid.Column="1" IsReadOnly="True" Background="Transparent" BorderThickness="0" Foreground="#0F172A" FontFamily="Consolas" FontSize="12.5" VerticalAlignment="Center"/>
+                            <Button x:Name="CopyButton" Grid.Column="2" Content="复制命令" Style="{StaticResource SecondaryButtonStyle}" Padding="10,4" FontSize="12" Margin="8,0,0,0"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- Action Buttons -->
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="RunButton" Content="执行命令" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,10,0"/>
+                        <Button x:Name="StopButton" Content="停止" Style="{StaticResource DangerButtonStyle}" IsEnabled="False" Margin="0,0,10,0"/>
+                        <Button x:Name="ClearButton" Content="清空输出" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,10,0"/>
+                        <Button x:Name="OpenLogButton" Content="打开日志" Style="{StaticResource SecondaryButtonStyle}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Terminal Output Card -->
+            <Border Grid.Row="1" Background="#0F172A" CornerRadius="10" BorderBrush="#1E293B" BorderThickness="1">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Terminal Title Bar -->
+                    <Border Grid.Row="0" Background="#1E293B" CornerRadius="10,10,0,0" Padding="14,8">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="运行输出" Foreground="#E2E8F0" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#22C55E" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="StatusText" Text="就绪" Foreground="#94A3B8" FontSize="12" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- Terminal Text -->
+                    <TextBox x:Name="OutputTextBox"
+                             Grid.Row="1"
+                             Background="Transparent"
+                             Foreground="#E2E8F0"
+                             BorderThickness="0"
+                             Padding="14,10"
+                             FontFamily="Consolas"
+                             FontSize="12.5"
+                             IsReadOnly="True"
+                             TextWrapping="NoWrap"
+                             AcceptsReturn="True"
+                             VerticalScrollBarVisibility="Auto"
+                             HorizontalScrollBarVisibility="Auto">
+                        <TextBox.Resources>
+                            <Style TargetType="ScrollBar" BasedOn="{StaticResource DarkScrollBarStyle}"/>
+                        </TextBox.Resources>
+                    </TextBox>
+                </Grid>
+            </Border>
+
+            <!-- Footer Status Bar -->
+            <Grid Grid.Row="2" Margin="2,8,2,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="FooterLogText" Text="日志目录：logs" Foreground="#64748B" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="按 Enter 可快速执行当前命令" Foreground="#94A3B8" FontSize="11.5" Grid.Column="1"/>
+            </Grid>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>
+'@
+
+$reader = [System.Xml.XmlNodeReader]::new($xaml)
+$window = [System.Windows.Markup.XamlReader]::Load($reader)
+
+function New-AppIconBitmap {
+    param([int]$Size = 256)
+
+    Add-Type -AssemblyName System.Drawing
+    $bmp = New-Object System.Drawing.Bitmap($Size, $Size)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+    $g.Clear([System.Drawing.Color]::Transparent)
+
+    $pad = [Math]::Max(1, [int]($Size * 0.047))
+    $rect = New-Object System.Drawing.Rectangle($pad, $pad, ($Size - 2 * $pad), ($Size - 2 * $pad))
+    $radius = [Math]::Max(4, [int]($Size * 0.19))
+    $path = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $path.AddArc($rect.X, $rect.Y, $radius, $radius, 180, 90)
+    $path.AddArc($rect.Right - $radius, $rect.Y, $radius, $radius, 270, 90)
+    $path.AddArc($rect.Right - $radius, $rect.Bottom - $radius, $radius, $radius, 0, 90)
+    $path.AddArc($rect.X, $rect.Bottom - $radius, $radius, $radius, 90, 90)
+    $path.CloseFigure()
+
+    $brush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(37, 99, 235))
+    $g.FillPath($brush, $path)
+
+    $fontSize = [Math]::Max(8, [int]($Size * 0.47))
+    $font = New-Object System.Drawing.Font('Microsoft YaHei UI', $fontSize, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    $sf = New-Object System.Drawing.StringFormat
+    $sf.Alignment = [System.Drawing.StringAlignment]::Center
+    $sf.LineAlignment = [System.Drawing.StringAlignment]::Center
+    $g.DrawString('S', $font, [System.Drawing.Brushes]::White, [System.Drawing.RectangleF]::new(0, [float]($Size * 0.015), $Size, $Size), $sf)
+
+    $sf.Dispose()
+    $font.Dispose()
+    $brush.Dispose()
+    $path.Dispose()
+    $g.Dispose()
+    return $bmp
+}
+
+function New-AppIconSource {
+    $bmp = New-AppIconBitmap 256
+    $ms = New-Object System.IO.MemoryStream
+    $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+    $ms.Position = 0
+    $frame = [System.Windows.Media.Imaging.BitmapFrame]::Create(
+        $ms,
+        [System.Windows.Media.Imaging.BitmapCreateOptions]::None,
+        [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad
+    )
+    $ms.Dispose()
+    $bmp.Dispose()
+    return $frame
+}
+
+try {
+    $window.Icon = New-AppIconSource
+}
+catch {
+}
+
+$window.Add_SourceInitialized({
+    try {
+        $hwnd = [System.Windows.Interop.WindowInteropHelper]::new($window).Handle
+        if ($hwnd -ne [IntPtr]::Zero) {
+            # DWMWA_WINDOW_CORNER_PREFERENCE (33) = DWMWCP_ROUND (2)
+            $cornerPref = 2
+            [void][Win11Dwm]::DwmSetWindowAttribute($hwnd, 33, [ref]$cornerPref, 4)
+
+            $bmpBig = New-AppIconBitmap 64
+            $hIconBig = $bmpBig.GetHicon()
+            [void][Win11Dwm]::SendMessage($hwnd, 0x0080, [IntPtr]1, $hIconBig)
+            $bmpBig.Dispose()
+
+            $bmpSmall = New-AppIconBitmap 16
+            $hIconSmall = $bmpSmall.GetHicon()
+            [void][Win11Dwm]::SendMessage($hwnd, 0x0080, [IntPtr]0, $hIconSmall)
+            $bmpSmall.Dispose()
+        }
+    }
+    catch {
+    }
+})
+
+$rootGrid = $window.FindName('RootGrid')
+$minButton = $window.FindName('MinButton')
+$maxButton = $window.FindName('MaxButton')
+$maxButtonIcon = $window.FindName('MaxButtonIcon')
+$closeButton = $window.FindName('CloseButton')
+
+$minButton.Add_Click({
+    $window.WindowState = [System.Windows.WindowState]::Minimized
+})
+
+$maxButton.Add_Click({
+    if ($window.WindowState -eq [System.Windows.WindowState]::Maximized) {
+        $window.WindowState = [System.Windows.WindowState]::Normal
+    }
+    else {
+        $window.WindowState = [System.Windows.WindowState]::Maximized
+    }
+})
+
+$closeButton.Add_Click({
+    $window.Close()
+})
+
+$window.Add_StateChanged({
+    if ($window.WindowState -eq [System.Windows.WindowState]::Maximized) {
+        $rootGrid.Margin = [System.Windows.Thickness]::new(7)
+        $maxButtonIcon.Data = [System.Windows.Media.Geometry]::Parse('M 2.5,2.5 L 2.5,0.5 L 9.5,0.5 L 9.5,7.5 L 7.5,7.5 M 0.5,2.5 L 7.5,2.5 L 7.5,9.5 L 0.5,9.5 Z')
+    }
+    else {
+        $rootGrid.Margin = [System.Windows.Thickness]::new(0)
+        $maxButtonIcon.Data = [System.Windows.Media.Geometry]::Parse('M 0.5,0.5 L 9.5,0.5 L 9.5,9.5 L 0.5,9.5 Z')
+    }
+})
+
+$sidebarFilterBox = $window.FindName('SidebarFilterBox')
+$sidebarFilterHint = $window.FindName('SidebarFilterHint')
+$navContainer = $window.FindName('NavContainer')
+$sidebarFooterText = $window.FindName('SidebarFooterText')
+
+$commandTitleText = $window.FindName('CommandTitleText')
+$categoryBadgeText = $window.FindName('CategoryBadgeText')
+$dangerBadge = $window.FindName('DangerBadge')
+$descriptionText = $window.FindName('DescriptionText')
+
+$paramsPanel = $window.FindName('ParamsPanel')
+$appRow = $window.FindName('AppRow')
+$queryRow = $window.FindName('QueryRow')
+$bucketRow = $window.FindName('BucketRow')
+$repoRow = $window.FindName('RepoRow')
+
+$appTextBox = $window.FindName('AppTextBox')
+$appHint = $window.FindName('AppHint')
+$queryTextBox = $window.FindName('QueryTextBox')
+$queryHint = $window.FindName('QueryHint')
+$bucketTextBox = $window.FindName('BucketTextBox')
+$bucketHint = $window.FindName('BucketHint')
+$repoTextBox = $window.FindName('RepoTextBox')
+$repoHint = $window.FindName('RepoHint')
+
+$previewTextBox = $window.FindName('PreviewTextBox')
+$copyButton = $window.FindName('CopyButton')
+$runButton = $window.FindName('RunButton')
+$stopButton = $window.FindName('StopButton')
+$clearButton = $window.FindName('ClearButton')
+$openLogButton = $window.FindName('OpenLogButton')
+
+$statusDot = $window.FindName('StatusDot')
+$statusText = $window.FindName('StatusText')
+$outputTextBox = $window.FindName('OutputTextBox')
+$footerLogText = $window.FindName('FooterLogText')
+
+$footerLogText.Text = "日志目录：$script:LogDir"
+
+function Update-InputHints {
+    $appHint.Visibility = if ([string]::IsNullOrEmpty($appTextBox.Text)) { 'Visible' } else { 'Collapsed' }
+    $queryHint.Visibility = if ([string]::IsNullOrEmpty($queryTextBox.Text)) { 'Visible' } else { 'Collapsed' }
+    $bucketHint.Visibility = if ([string]::IsNullOrEmpty($bucketTextBox.Text)) { 'Visible' } else { 'Collapsed' }
+    $repoHint.Visibility = if ([string]::IsNullOrEmpty($repoTextBox.Text)) { 'Visible' } else { 'Collapsed' }
+    $sidebarFilterHint.Visibility = if ([string]::IsNullOrEmpty($sidebarFilterBox.Text)) { 'Visible' } else { 'Collapsed' }
+}
+
+function Update-Preview {
+    if ($null -eq $script:SelectedCommand) {
+        $previewTextBox.Text = ''
+        return
+    }
+
+    $values = @{
+        app = $appTextBox.Text.Trim()
+        query = $queryTextBox.Text.Trim()
+        bucket = $bucketTextBox.Text.Trim()
+        repo = $repoTextBox.Text.Trim()
+    }
+    $previewTextBox.Text = New-CommandText $script:SelectedCommand $values
+}
+
+function Select-Command {
+    param([pscustomobject]$CommandInfo)
+
+    $script:SelectedCommand = $CommandInfo
+    $commandTitleText.Text = $CommandInfo.Name
+    $categoryBadgeText.Text = $CommandInfo.Category
+    $dangerBadge.Visibility = if ($CommandInfo.Confirm) { 'Visible' } else { 'Collapsed' }
+    $descriptionText.Text = $CommandInfo.Description
+
+    $required = @($CommandInfo.Required)
+    $optional = if ($CommandInfo.PSObject.Properties['Optional']) { @($CommandInfo.Optional) } else { @() }
+    $allFields = $required + $optional
+
+    $appRow.Visibility = if ($allFields -contains 'app') { 'Visible' } else { 'Collapsed' }
+    $queryRow.Visibility = if ($allFields -contains 'query') { 'Visible' } else { 'Collapsed' }
+    $bucketRow.Visibility = if ($allFields -contains 'bucket') { 'Visible' } else { 'Collapsed' }
+    $repoRow.Visibility = if ($allFields -contains 'repo') { 'Visible' } else { 'Collapsed' }
+    $paramsPanel.Visibility = if ($allFields.Count -gt 0) { 'Visible' } else { 'Collapsed' }
+
+    foreach ($btn in $script:NavButtons) {
+        $btn.Tag = if ($btn.DataContext -eq $CommandInfo) { 'Selected' } else { $null }
+    }
+
+    Update-Preview
+
+    if ($appRow.Visibility -eq 'Visible') { [void]$appTextBox.Focus() }
+    elseif ($queryRow.Visibility -eq 'Visible') { [void]$queryTextBox.Focus() }
+    elseif ($bucketRow.Visibility -eq 'Visible') { [void]$bucketTextBox.Focus() }
+}
+
+function Build-SidebarNav {
+    param([string]$Filter = '')
+
+    $navContainer.Children.Clear()
+    $script:NavButtons.Clear()
+
+    $keyword = $Filter.Trim()
+    $matchedCount = 0
+    $categories = $script:Commands | Select-Object -ExpandProperty Category -Unique
+
+    foreach ($cat in $categories) {
+        $items = @($script:Commands | Where-Object {
+            $_.Category -eq $cat -and (
+                [string]::IsNullOrWhiteSpace($keyword) -or
+                $_.Name -like "*$keyword*" -or
+                $_.Command -like "*$keyword*" -or
+                $_.Description -like "*$keyword*"
+            )
+        })
+
+        if ($items.Count -eq 0) {
+            continue
+        }
+
+        $header = [System.Windows.Controls.TextBlock]::new()
+        $header.Text = $cat
+        $header.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#64748B')
+        $header.FontSize = 11
+        $header.FontWeight = [System.Windows.FontWeights]::Bold
+        $header.Margin = [System.Windows.Thickness]::new(16, 12, 12, 4)
+        [void]$navContainer.Children.Add($header)
+
+        foreach ($cmd in $items) {
+            $matchedCount++
+            $btn = [System.Windows.Controls.Button]::new()
+            $btn.Content = $cmd.Name
+            $btn.DataContext = $cmd
+            $btn.Style = $window.FindResource('SidebarNavButtonStyle')
+            if ($cmd -eq $script:SelectedCommand) {
+                $btn.Tag = 'Selected'
+            }
+            $btn.Add_Click({
+                param($sender, $e)
+                Select-Command $sender.DataContext
+            })
+            [void]$navContainer.Children.Add($btn)
+            [void]$script:NavButtons.Add($btn)
+        }
+    }
+
+    $sidebarFooterText.Text = if ([string]::IsNullOrWhiteSpace($keyword)) {
+        "共 $($script:Commands.Count) 项常用操作"
+    }
+    else {
+        "匹配 $matchedCount / $($script:Commands.Count) 项"
+    }
+}
+
+function Append-Output {
+    param([string]$Text)
+
+    if ([string]::IsNullOrEmpty($Text)) {
+        return
+    }
+
+    $outputTextBox.AppendText($Text + [Environment]::NewLine)
+    $outputTextBox.ScrollToEnd()
+}
+
+function Set-RunningState {
+    param(
+        [bool]$IsRunning,
+        [string]$CustomStatus = ''
+    )
+
+    $runButton.IsEnabled = -not $IsRunning
+    $stopButton.IsEnabled = $IsRunning
+    $copyButton.IsEnabled = -not $IsRunning
+
+    if ($IsRunning) {
+        $statusDot.Fill = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#38BDF8')
+        $statusText.Text = '正在执行...'
+    }
+    elseif (-not [string]::IsNullOrWhiteSpace($CustomStatus)) {
+        $statusDot.Fill = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#F59E0B')
+        $statusText.Text = $CustomStatus
+    }
+    else {
+        $statusDot.Fill = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#22C55E')
+        $statusText.Text = '就绪'
+    }
+}
+
 function Flush-CommandOutput {
     $newText = Read-NewLogText
     if (-not [string]::IsNullOrEmpty($newText)) {
-        $outputText.AppendText($newText)
+        $outputTextBox.AppendText($newText)
         if (-not $newText.EndsWith([Environment]::NewLine)) {
-            $outputText.AppendText([Environment]::NewLine)
+            $outputTextBox.AppendText([Environment]::NewLine)
         }
+        $outputTextBox.ScrollToEnd()
     }
 
     if ($null -ne $script:CurrentProcess -and $script:CurrentProcess.HasExited) {
@@ -298,11 +1233,62 @@ function Flush-CommandOutput {
         $script:CurrentProcess.Dispose()
         $script:CurrentProcess = $null
         $script:OutputTimer.Stop()
+
+        $tailText = Read-NewLogText
+        if (-not [string]::IsNullOrEmpty($tailText)) {
+            $outputTextBox.AppendText($tailText)
+            if (-not $tailText.EndsWith([Environment]::NewLine)) {
+                $outputTextBox.AppendText([Environment]::NewLine)
+            }
+            $outputTextBox.ScrollToEnd()
+        }
+
         Append-Output ''
         Append-Output "退出代码：$exitCode"
         Append-Output "日志文件：$script:CurrentLogPath"
-        Set-RunningState $false
+        if ($exitCode -eq 0) {
+            Set-RunningState $false '执行完成'
+        }
+        else {
+            Set-RunningState $false "执行结束 (代码 $exitCode)"
+        }
     }
+}
+
+function Stop-ScoopCommand {
+    if ($null -eq $script:CurrentProcess -or $script:CurrentProcess.HasExited) {
+        return
+    }
+
+    try {
+        $procId = $script:CurrentProcess.Id
+        $null = & taskkill.exe /PID $procId /T /F 2>&1
+    }
+    catch {
+        try {
+            $script:CurrentProcess.Kill()
+        }
+        catch {
+        }
+    }
+
+    $script:OutputTimer.Stop()
+    if ($null -ne $script:CurrentProcess) {
+        try {
+            $script:CurrentProcess.Dispose()
+        }
+        catch {
+        }
+        $script:CurrentProcess = $null
+    }
+
+    Append-Output ''
+    Append-Output '[已手动停止执行]'
+    if (-not [string]::IsNullOrWhiteSpace($script:CurrentLogPath)) {
+        Add-Content -LiteralPath $script:CurrentLogPath -Encoding UTF8 -Value '[已手动停止执行]'
+        Append-Output "日志文件：$script:CurrentLogPath"
+    }
+    Set-RunningState $false '已停止'
 }
 
 function Start-ScoopCommand {
@@ -313,7 +1299,7 @@ function Start-ScoopCommand {
         return
     }
 
-    $outputText.Clear()
+    $outputTextBox.Clear()
     Append-Output "> $CommandText"
     $script:CurrentLogPath = New-RunLogPath
     $script:CurrentLogPosition = 0
@@ -322,6 +1308,7 @@ function Start-ScoopCommand {
         "命令：$CommandText"
         ''
     ) -Encoding UTF8
+    $footerLogText.Text = "当前日志：$script:CurrentLogPath"
     Append-Output "日志文件：$script:CurrentLogPath"
     Append-Output ''
     Set-RunningState $true
@@ -331,10 +1318,18 @@ $childScript = @"
 `$ErrorActionPreference = 'Continue'
 `$ProgressPreference = 'SilentlyContinue'
 try {
+    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+    `$OutputEncoding = [System.Text.Encoding]::UTF8
+}
+catch {
+}
+try {
     & {
         $CommandText
     } *>&1 | ForEach-Object {
-        Add-Content -LiteralPath $logPathLiteral -Encoding UTF8 -Value (`$_ | Out-String).TrimEnd()
+        `$line = (`$_ | Out-String).TrimEnd("``r", "``n")
+        `$line = [regex]::Replace(`$line, '\x1B\[[0-9;?]*[ -/]*[@-~]', '')
+        Add-Content -LiteralPath $logPathLiteral -Encoding UTF8 -Value `$line
     }
 
     if (`$null -ne `$LASTEXITCODE) {
@@ -369,187 +1364,94 @@ catch {
     catch {
         Append-Output $_.Exception.Message
         Add-Content -LiteralPath $script:CurrentLogPath -Encoding UTF8 -Value $_.Exception.ToString()
-        Set-RunningState $false
+        Set-RunningState $false '启动失败'
     }
 }
 
-$form = [System.Windows.Forms.Form]::new()
-$form.Text = 'Scoop 命令助手'
-$form.StartPosition = 'CenterScreen'
-$form.AutoScaleMode = 'Dpi'
-$form.Size = [System.Drawing.Size]::new(980, 680)
-$form.MinimumSize = [System.Drawing.Size]::new(840, 560)
-$form.Font = [System.Drawing.Font]::new('Microsoft YaHei UI', 10)
-
-$mainLayout = [System.Windows.Forms.TableLayoutPanel]::new()
-$mainLayout.Dock = 'Fill'
-$mainLayout.ColumnCount = 2
-$mainLayout.RowCount = 1
-$mainLayout.Padding = [System.Windows.Forms.Padding]::new(12)
-$mainLayout.ColumnStyles.Add([System.Windows.Forms.ColumnStyle]::new([System.Windows.Forms.SizeType]::Absolute, 260))
-$mainLayout.ColumnStyles.Add([System.Windows.Forms.ColumnStyle]::new([System.Windows.Forms.SizeType]::Percent, 100))
-$form.Controls.Add($mainLayout)
-
-$commandList = [System.Windows.Forms.ListBox]::new()
-$commandList.Dock = 'Fill'
-$commandList.IntegralHeight = $false
-foreach ($command in $script:Commands) {
-    [void]$commandList.Items.Add($command.Name)
-}
-$mainLayout.Controls.Add($commandList, 0, 0)
-
-$rightLayout = [System.Windows.Forms.TableLayoutPanel]::new()
-$rightLayout.Dock = 'Fill'
-$rightLayout.ColumnCount = 2
-$rightLayout.RowCount = 9
-$rightLayout.ColumnStyles.Add([System.Windows.Forms.ColumnStyle]::new([System.Windows.Forms.SizeType]::Absolute, 90))
-$rightLayout.ColumnStyles.Add([System.Windows.Forms.ColumnStyle]::new([System.Windows.Forms.SizeType]::Percent, 100))
-$rightLayout.RowStyles.Add([System.Windows.Forms.RowStyle]::new([System.Windows.Forms.SizeType]::Absolute, 52))
-$rightLayout.RowStyles.Add([System.Windows.Forms.RowStyle]::new([System.Windows.Forms.SizeType]::Absolute, 52))
-$rightLayout.RowStyles.Add([System.Windows.Forms.RowStyle]::new([System.Windows.Forms.SizeType]::Absolute, 52))
-$rightLayout.RowStyles.Add([System.Windows.Forms.RowStyle]::new([System.Windows.Forms.SizeType]::Absolute, 70))
-$rightLayout.RowStyles.Add([System.Windows.Forms.RowStyle]::new([System.Windows.Forms.SizeType]::Absolute, 58))
-$rightLayout.RowStyles.Add([System.Windows.Forms.RowStyle]::new([System.Windows.Forms.SizeType]::Absolute, 48))
-$rightLayout.RowStyles.Add([System.Windows.Forms.RowStyle]::new([System.Windows.Forms.SizeType]::Percent, 100))
-$rightLayout.RowStyles.Add([System.Windows.Forms.RowStyle]::new([System.Windows.Forms.SizeType]::Absolute, 34))
-$mainLayout.Controls.Add($rightLayout, 1, 0)
-
-function New-Label {
-    param([string]$Text)
-    $label = [System.Windows.Forms.Label]::new()
-    $label.Text = $Text
-    $label.TextAlign = 'MiddleLeft'
-    $label.Dock = 'Fill'
-    return $label
-}
-
-$appText = [System.Windows.Forms.TextBox]::new()
-$appText.Dock = 'Fill'
-$appText.Margin = [System.Windows.Forms.Padding]::new(0, 10, 0, 0)
-
-$queryText = [System.Windows.Forms.TextBox]::new()
-$queryText.Dock = 'Fill'
-$queryText.Margin = [System.Windows.Forms.Padding]::new(0, 10, 0, 0)
-
-$bucketText = [System.Windows.Forms.TextBox]::new()
-$bucketText.Dock = 'Fill'
-$bucketText.Margin = [System.Windows.Forms.Padding]::new(0, 10, 0, 0)
-
-$descriptionText = [System.Windows.Forms.TextBox]::new()
-$descriptionText.Dock = 'Fill'
-$descriptionText.Multiline = $true
-$descriptionText.ReadOnly = $true
-$descriptionText.BorderStyle = 'FixedSingle'
-
-$previewText = [System.Windows.Forms.TextBox]::new()
-$previewText.Dock = 'Fill'
-$previewText.ReadOnly = $true
-$previewText.BorderStyle = 'FixedSingle'
-
-$buttonPanel = [System.Windows.Forms.FlowLayoutPanel]::new()
-$buttonPanel.Dock = 'Fill'
-$buttonPanel.FlowDirection = 'LeftToRight'
-
-$runButton = [System.Windows.Forms.Button]::new()
-$runButton.Text = '执行'
-$runButton.Width = 110
-$runButton.Height = 34
-
-$copyButton = [System.Windows.Forms.Button]::new()
-$copyButton.Text = '复制命令'
-$copyButton.Width = 110
-$copyButton.Height = 34
-
-$clearButton = [System.Windows.Forms.Button]::new()
-$clearButton.Text = '清空输出'
-$clearButton.Width = 110
-$clearButton.Height = 34
-
-[void]$buttonPanel.Controls.Add($runButton)
-[void]$buttonPanel.Controls.Add($copyButton)
-[void]$buttonPanel.Controls.Add($clearButton)
-
-$outputText = [System.Windows.Forms.TextBox]::new()
-$outputText.Dock = 'Fill'
-$outputText.Multiline = $true
-$outputText.ScrollBars = 'Both'
-$outputText.ReadOnly = $true
-$outputText.Font = [System.Drawing.Font]::new('Consolas', 10)
-$outputText.WordWrap = $false
-
-$statusLabel = [System.Windows.Forms.Label]::new()
-$statusLabel.Dock = 'Fill'
-$statusLabel.TextAlign = 'MiddleLeft'
-$statusLabel.Text = '就绪'
-
-$script:OutputTimer = [System.Windows.Forms.Timer]::new()
-$script:OutputTimer.Interval = 300
-[void]$script:OutputTimer.add_Tick({
+$script:OutputTimer = [System.Windows.Threading.DispatcherTimer]::new()
+$script:OutputTimer.Interval = [TimeSpan]::FromMilliseconds(250)
+$script:OutputTimer.Add_Tick({
     Flush-CommandOutput
 })
 
-$rightLayout.Controls.Add((New-Label '软件名'), 0, 0)
-$rightLayout.Controls.Add($appText, 1, 0)
-$rightLayout.Controls.Add((New-Label '关键词'), 0, 1)
-$rightLayout.Controls.Add($queryText, 1, 1)
-$rightLayout.Controls.Add((New-Label 'Bucket'), 0, 2)
-$rightLayout.Controls.Add($bucketText, 1, 2)
-$rightLayout.Controls.Add((New-Label '说明'), 0, 3)
-$rightLayout.Controls.Add($descriptionText, 1, 3)
-$rightLayout.Controls.Add((New-Label '将执行'), 0, 4)
-$rightLayout.Controls.Add($previewText, 1, 4)
-$rightLayout.Controls.Add($buttonPanel, 1, 5)
-$rightLayout.Controls.Add($outputText, 0, 6)
-$rightLayout.SetColumnSpan($outputText, 2)
-$rightLayout.Controls.Add($statusLabel, 0, 7)
-$rightLayout.SetColumnSpan($statusLabel, 2)
-
-$commandList.add_SelectedIndexChanged({
-    if ($commandList.SelectedIndex -ge 0) {
-        Set-FieldState $script:Commands[$commandList.SelectedIndex]
-        Update-Preview
-    }
+$sidebarFilterBox.Add_TextChanged({
+    Update-InputHints
+    Build-SidebarNav $sidebarFilterBox.Text
 })
 
-$appText.add_TextChanged({ Update-Preview })
-$queryText.add_TextChanged({ Update-Preview })
-$bucketText.add_TextChanged({ Update-Preview })
+$appTextBox.Add_TextChanged({ Update-InputHints; Update-Preview })
+$queryTextBox.Add_TextChanged({ Update-InputHints; Update-Preview })
+$bucketTextBox.Add_TextChanged({ Update-InputHints; Update-Preview })
+$repoTextBox.Add_TextChanged({ Update-InputHints; Update-Preview })
 
-$copyButton.add_Click({
+$enterHandler = {
+    param($sender, $e)
+    if ($e.Key -eq [System.Windows.Input.Key]::Enter) {
+        $e.Handled = $true
+        if ($runButton.IsEnabled) {
+            $runButton.RaiseEvent([System.Windows.RoutedEventArgs]::new([System.Windows.Controls.Primitives.ButtonBase]::ClickEvent))
+        }
+    }
+}
+$appTextBox.Add_KeyDown($enterHandler)
+$queryTextBox.Add_KeyDown($enterHandler)
+$bucketTextBox.Add_KeyDown($enterHandler)
+$repoTextBox.Add_KeyDown($enterHandler)
+
+$copyButton.Add_Click({
     Update-Preview
-    if (-not [string]::IsNullOrWhiteSpace($previewText.Text)) {
-        [System.Windows.Forms.Clipboard]::SetText($previewText.Text)
-        $statusLabel.Text = '命令已复制'
+    if (-not [string]::IsNullOrWhiteSpace($previewTextBox.Text)) {
+        [System.Windows.Clipboard]::SetText($previewTextBox.Text)
+        $statusText.Text = '命令已复制'
     }
 })
 
-$clearButton.add_Click({
-    $outputText.Clear()
+$stopButton.Add_Click({
+    Stop-ScoopCommand
 })
 
-$runButton.add_Click({
-    if ($commandList.SelectedIndex -lt 0) {
-        [void][System.Windows.Forms.MessageBox]::Show('请先选择一个命令。', '提示', 'OK', 'Information')
+$clearButton.Add_Click({
+    $outputTextBox.Clear()
+})
+
+$openLogButton.Add_Click({
+    if (-not [string]::IsNullOrWhiteSpace($script:CurrentLogPath) -and (Test-Path -LiteralPath $script:CurrentLogPath)) {
+        Start-Process -FilePath 'notepad.exe' -ArgumentList ('"' + $script:CurrentLogPath + '"')
+    }
+    elseif (Test-Path -LiteralPath $script:LogDir) {
+        Start-Process -FilePath 'explorer.exe' -ArgumentList ('"' + $script:LogDir + '"')
+    }
+})
+
+$runButton.Add_Click({
+    if ($null -eq $script:SelectedCommand) {
+        [void][System.Windows.MessageBox]::Show('请先在左侧选择一个操作。', '提示', 'OK', 'Information')
         return
     }
 
-    $commandInfo = $script:Commands[$commandList.SelectedIndex]
-    foreach ($field in @($commandInfo.Required)) {
-        $control = switch ($field) {
-            'app' { $appText }
-            'query' { $queryText }
-            'bucket' { $bucketText }
-        }
-        if ([string]::IsNullOrWhiteSpace($control.Text)) {
-            [void][System.Windows.Forms.MessageBox]::Show("请填写 $field。", '缺少参数', 'OK', 'Warning')
+    $normalized = Get-NormalizedValues $script:SelectedCommand @{
+        app = $appTextBox.Text
+        query = $queryTextBox.Text
+        bucket = $bucketTextBox.Text
+        repo = $repoTextBox.Text
+    }
+    foreach ($field in @($script:SelectedCommand.Required)) {
+        if ([string]::IsNullOrWhiteSpace($normalized[$field])) {
+            $label = switch ($field) {
+                'app' { '软件名称' }
+                'query' { '搜索关键词' }
+                'bucket' { 'Bucket 名称' }
+                default { $field }
+            }
+            [void][System.Windows.MessageBox]::Show("请填写「$label」。", '缺少参数', 'OK', 'Warning')
             return
         }
     }
 
     Update-Preview
-    $commandText = $previewText.Text
-    if ($commandInfo.Confirm) {
-        $result = [System.Windows.Forms.MessageBox]::Show("确认执行？`n`n$commandText", '确认命令', 'YesNo', 'Warning')
+    $commandText = $previewTextBox.Text
+    if ($script:SelectedCommand.Confirm) {
+        $result = [System.Windows.MessageBox]::Show("确认执行以下命令？`n`n$commandText", '确认操作', 'YesNo', 'Warning')
         if ($result -ne 'Yes') {
             return
         }
@@ -558,15 +1460,16 @@ $runButton.add_Click({
     Start-ScoopCommand $commandText
 })
 
-$form.add_Shown({
-    $commandList.SelectedIndex = 0
-    $appText.Focus()
+$window.Add_Loaded({
+    Build-SidebarNav
+    Update-InputHints
+    Select-Command $script:Commands[0]
 })
 
-$form.add_FormClosing({
+$window.Add_Closing({
     if ($null -ne $script:CurrentProcess -and -not $script:CurrentProcess.HasExited) {
         try {
-            $script:CurrentProcess.Kill()
+            $null = & taskkill.exe /PID $script:CurrentProcess.Id /T /F 2>&1
         }
         catch {
         }
@@ -574,8 +1477,7 @@ $form.add_FormClosing({
 
     if ($null -ne $script:OutputTimer) {
         $script:OutputTimer.Stop()
-        $script:OutputTimer.Dispose()
     }
 })
 
-[void][System.Windows.Forms.Application]::Run($form)
+[void]$window.ShowDialog()
