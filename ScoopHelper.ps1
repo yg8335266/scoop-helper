@@ -420,8 +420,8 @@ function Read-NewLogText {
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Scoop 助手"
-        Width="1080" Height="740"
-        MinWidth="900" MinHeight="620"
+        Width="1160" Height="760"
+        MinWidth="960" MinHeight="640"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         BorderThickness="0"
@@ -704,11 +704,137 @@ function Read-NewLogText {
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <Style x:Key="ModernMultilineInputStyle" TargetType="TextBox">
+            <Setter Property="Background" Value="#FFFFFF"/>
+            <Setter Property="Foreground" Value="#0F172A"/>
+            <Setter Property="BorderBrush" Value="#CBD5E1"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="8,6"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontFamily" Value="Consolas"/>
+            <Setter Property="AcceptsReturn" Value="True"/>
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="2">
+                            <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Stretch"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#2563EB"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ModernComboBoxStyle" TargetType="ComboBox">
+            <Setter Property="Background" Value="#FFFFFF"/>
+            <Setter Property="Foreground" Value="#0F172A"/>
+            <Setter Property="BorderBrush" Value="#CBD5E1"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6"/>
+                            <ToggleButton Focusable="False" IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" ClickMode="Press" Background="Transparent" BorderThickness="0" Cursor="Hand">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Grid Background="Transparent">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="28"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Path Grid.Column="1" Data="M 0,0 L 4,4 L 8,0" Stroke="#64748B" StrokeThickness="1.4" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter x:Name="ContentSite" IsHitTestVisible="False" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" Margin="10,0,28,0" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                            <TextBox x:Name="PART_EditableTextBox" Style="{x:Null}" Background="Transparent" Foreground="{TemplateBinding Foreground}" BorderThickness="0" Padding="8,0" Margin="2,0,28,0" VerticalAlignment="Center" Visibility="Hidden" IsReadOnly="{TemplateBinding IsReadOnly}"/>
+                            <Popup x:Name="Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False" PopupAnimation="Slide">
+                                <Grid MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}" Margin="0,4,0,0">
+                                    <Border Background="#FFFFFF" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6" Padding="3">
+                                        <ScrollViewer SnapsToDevicePixels="True">
+                                            <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained"/>
+                                        </ScrollViewer>
+                                    </Border>
+                                </Grid>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsEditable" Value="True">
+                                <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="ContentSite" Property="Visibility" Value="Hidden"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#94A3B8"/>
+                            </Trigger>
+                            <Trigger Property="IsDropDownOpen" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#2563EB"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DarkNoCornerScrollViewerStyle" TargetType="ScrollViewer">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollViewer">
+                        <Grid Background="{TemplateBinding Background}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <ScrollContentPresenter x:Name="PART_ScrollContentPresenter"
+                                                    Grid.Column="0" Grid.Row="0"
+                                                    CanContentScroll="{TemplateBinding CanContentScroll}"
+                                                    ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                    Content="{TemplateBinding Content}"
+                                                    Margin="{TemplateBinding Padding}"/>
+                            <ScrollBar x:Name="PART_VerticalScrollBar"
+                                       Grid.Column="1" Grid.Row="0"
+                                       AutomationProperties.AutomationId="VerticalScrollBar"
+                                       Cursor="Arrow"
+                                       Maximum="{TemplateBinding ScrollableHeight}"
+                                       Minimum="0"
+                                       Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                       ViewportSize="{TemplateBinding ViewportHeight}"
+                                       Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
+                            <ScrollBar x:Name="PART_HorizontalScrollBar"
+                                       Grid.Column="0" Grid.Row="1"
+                                       AutomationProperties.AutomationId="HorizontalScrollBar"
+                                       Cursor="Arrow"
+                                       Orientation="Horizontal"
+                                       Maximum="{TemplateBinding ScrollableWidth}"
+                                       Minimum="0"
+                                       Value="{Binding HorizontalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                       ViewportSize="{TemplateBinding ViewportWidth}"
+                                       Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <Grid x:Name="RootGrid">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="250"/>
+            <ColumnDefinition Width="236"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
@@ -811,15 +937,27 @@ function Read-NewLogText {
                         <TextBlock x:Name="BucketRepoPathText" Text="尚未打开 Bucket 仓库" Foreground="#94A3B8" FontSize="11" TextTrimming="CharacterEllipsis" Margin="2,2,2,0"/>
                     </StackPanel>
 
-                    <Grid Grid.Row="1" Margin="12,0,12,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="软件清单 (bucket/*.json)" Foreground="#64748B" FontSize="11" FontWeight="Bold" VerticalAlignment="Center" Margin="4,0,0,0"/>
-                        <Button x:Name="NewManifestBtn" Grid.Column="1" Content="+ 新建清单" Padding="8,3" Background="#293244" Foreground="#93C5FD" BorderThickness="0" FontSize="11" FontWeight="SemiBold" Cursor="Hand">
-                            <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="4"/></Style></Button.Resources>
-                        </Button>
+                    <Grid Grid.Row="1" Margin="12,0,12,6">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Grid Grid.Row="0" Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="软件清单 (bucket/*.json)" Foreground="#64748B" FontSize="11" FontWeight="Bold" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                            <Button x:Name="NewManifestBtn" Grid.Column="1" Content="+ 新建清单" Padding="8,3" Background="#293244" Foreground="#93C5FD" BorderThickness="0" FontSize="11" FontWeight="SemiBold" Cursor="Hand">
+                                <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="4"/></Style></Button.Resources>
+                            </Button>
+                        </Grid>
+                        <Border Grid.Row="1" Background="#293244" CornerRadius="6" BorderBrush="#334155" BorderThickness="1">
+                            <Grid>
+                                <TextBox x:Name="BucketManifestFilterBox" Background="Transparent" Foreground="#F1F5F9" CaretBrush="#F1F5F9" BorderThickness="0" Padding="10,5" FontSize="12"/>
+                                <TextBlock x:Name="BucketManifestFilterHint" Text="筛选软件..." Foreground="#64748B" FontSize="12" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                            </Grid>
+                        </Border>
                     </Grid>
 
                     <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,2,0">
@@ -1106,29 +1244,33 @@ function Read-NewLogText {
             </Grid>
 
             <!-- Right Main Content: Mode 2 (Bucket Studio) -->
-            <Grid x:Name="BucketMainPanel" Grid.Row="1" Margin="16,4,16,12" Visibility="Collapsed">
+            <Grid x:Name="BucketMainPanel" Grid.Row="1" Margin="14,4,14,12" Visibility="Collapsed">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="12"/>
-                    <ColumnDefinition Width="345"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="305"/>
                 </Grid.ColumnDefinitions>
 
                 <!-- Left Scrollable Form -->
                 <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,0">
                     <StackPanel>
                         <!-- Card 1: Basic Info -->
-                        <Border Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,0,10">
+                        <Border Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,10">
                             <StackPanel>
                                 <Grid Margin="0,0,0,10">
-                                    <TextBlock Text="1. 基础信息" FontSize="15" FontWeight="Bold" Foreground="#0F172A"/>
-                                    <TextBlock x:Name="BmEditingFileText" Text="新建软件清单" HorizontalAlignment="Right" Foreground="#2563EB" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="1. 基础信息" FontSize="14.5" FontWeight="Bold" Foreground="#0F172A"/>
+                                    <TextBlock x:Name="BmEditingFileText" Grid.Column="1" Text="新建软件清单" HorizontalAlignment="Right" Foreground="#2563EB" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="10,0,0,0"/>
                                 </Grid>
 
                                 <Grid Margin="0,0,0,8">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="90"/><ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="12"/>
-                                        <ColumnDefinition Width="64"/><ColumnDefinition Width="120"/>
+                                        <ColumnDefinition Width="78"/><ColumnDefinition Width="1.2*"/>
+                                        <ColumnDefinition Width="10"/>
+                                        <ColumnDefinition Width="54"/><ColumnDefinition Width="0.8*"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="软件名称 *" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                     <TextBox x:Name="BmAppNameBox" Grid.Column="1" Style="{StaticResource ModernInputStyle}" ToolTip="将自动规范为小写字母和连字符"/>
@@ -1138,7 +1280,7 @@ function Read-NewLogText {
 
                                 <Grid Margin="0,0,0,8">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="90"/><ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="78"/><ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="软件简介" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                     <TextBox x:Name="BmDescBox" Grid.Column="1" Style="{StaticResource ModernInputStyle}"/>
@@ -1146,14 +1288,14 @@ function Read-NewLogText {
 
                                 <Grid>
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="90"/><ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="12"/>
-                                        <ColumnDefinition Width="64"/><ColumnDefinition Width="120"/>
+                                        <ColumnDefinition Width="78"/><ColumnDefinition Width="1.3*"/>
+                                        <ColumnDefinition Width="10"/>
+                                        <ColumnDefinition Width="58"/><ColumnDefinition Width="0.9*"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="软件官网" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                     <TextBox x:Name="BmHomepageBox" Grid.Column="1" Style="{StaticResource ModernInputStyle}"/>
                                     <TextBlock Text="开源协议" Grid.Column="3" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    <ComboBox x:Name="BmLicenseBox" Grid.Column="4" IsEditable="True" Padding="8,6" FontSize="12.5" VerticalContentAlignment="Center">
+                                    <ComboBox x:Name="BmLicenseBox" Grid.Column="4" Style="{StaticResource ModernComboBoxStyle}" IsEditable="True">
                                         <ComboBoxItem Content="MIT" IsSelected="True"/>
                                         <ComboBoxItem Content="Apache-2.0"/>
                                         <ComboBoxItem Content="GPL-3.0-only"/>
@@ -1168,29 +1310,34 @@ function Read-NewLogText {
                         </Border>
 
                         <!-- Card 2: Download & Hash (Drag & Drop supported) -->
-                        <Border x:Name="BmHashDropCard" AllowDrop="True" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,0,10">
+                        <Border x:Name="BmHashDropCard" AllowDrop="True" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,10">
                             <StackPanel>
                                 <Grid Margin="0,0,0,10">
-                                    <TextBlock Text="2. 安装包与 SHA256（支持直接拖入本地 .zip / .exe 算哈希）" FontSize="14.5" FontWeight="Bold" Foreground="#0F172A"/>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="2. 安装包与 SHA256" FontSize="14.5" FontWeight="Bold" Foreground="#0F172A"/>
+                                    <TextBlock Grid.Column="1" Text="支持直接拖入 .zip / .exe 算哈希" Foreground="#64748B" FontSize="11.5" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="8,0,0,0"/>
                                 </Grid>
 
                                 <Grid Margin="0,0,0,8">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="90"/><ColumnDefinition Width="210"/><ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="78"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="架构模式" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    <ComboBox x:Name="BmArchModeBox" Grid.Column="1" Padding="8,5" FontSize="12.5" SelectedIndex="0">
+                                    <ComboBox x:Name="BmArchModeBox" Grid.Column="1" Style="{StaticResource ModernComboBoxStyle}" SelectedIndex="0" Margin="0,0,8,0">
                                         <ComboBoxItem Content="通用架构 (不区分 64/32位)"/>
                                         <ComboBoxItem Content="区分 64位 / 32位"/>
                                     </ComboBox>
-                                    <Button x:Name="BmPickLocalHashBtn" Grid.Column="2" Content="选本地文件算哈希..." Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Right" Padding="10,5" FontSize="12"/>
+                                    <Button x:Name="BmPickLocalHashBtn" Grid.Column="2" Content="本地算哈希" Style="{StaticResource SecondaryButtonStyle}" Padding="10,5" FontSize="12"/>
                                 </Grid>
 
                                 <!-- Universal URL + Hash -->
                                 <StackPanel x:Name="BmUniversalPanel">
                                     <Grid Margin="0,0,0,8">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="90"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="78"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Text="下载直链" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                         <TextBox x:Name="BmUrlBox" Grid.Column="1" Style="{StaticResource ModernInputStyle}"/>
@@ -1198,7 +1345,7 @@ function Read-NewLogText {
                                     </Grid>
                                     <Grid Margin="0,0,0,8">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="90"/><ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="78"/><ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Text="SHA256" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                         <TextBox x:Name="BmHashBox" Grid.Column="1" Style="{StaticResource ModernInputStyle}" FontFamily="Consolas"/>
@@ -1209,7 +1356,7 @@ function Read-NewLogText {
                                 <StackPanel x:Name="BmSplitArchPanel" Visibility="Collapsed">
                                     <Grid Margin="0,0,0,6">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="90"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="78"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Text="64位直链" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                         <TextBox x:Name="BmUrl64Box" Grid.Column="1" Style="{StaticResource ModernInputStyle}"/>
@@ -1217,14 +1364,14 @@ function Read-NewLogText {
                                     </Grid>
                                     <Grid Margin="0,0,0,8">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="90"/><ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="78"/><ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="64位 SHA256" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBlock Text="64位哈希" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                         <TextBox x:Name="BmHash64Box" Grid.Column="1" Style="{StaticResource ModernInputStyle}" FontFamily="Consolas"/>
                                     </Grid>
                                     <Grid Margin="0,0,0,6">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="90"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="78"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Text="32位直链" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                         <TextBox x:Name="BmUrl32Box" Grid.Column="1" Style="{StaticResource ModernInputStyle}"/>
@@ -1232,67 +1379,67 @@ function Read-NewLogText {
                                     </Grid>
                                     <Grid Margin="0,0,0,8">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="90"/><ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="78"/><ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="32位 SHA256" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBlock Text="32位哈希" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                         <TextBox x:Name="BmHash32Box" Grid.Column="1" Style="{StaticResource ModernInputStyle}" FontFamily="Consolas"/>
                                     </Grid>
                                 </StackPanel>
 
                                 <Grid>
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="90"/><ColumnDefinition Width="200"/><ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="78"/><ColumnDefinition Width="150"/><ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="解压子目录" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <TextBlock Text="解压目录" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                     <TextBox x:Name="BmExtractDirBox" Grid.Column="1" Style="{StaticResource ModernInputStyle}"/>
-                                    <TextBlock x:Name="BmHashStatusText" Grid.Column="2" Text="提示：压缩包内若多套一层目录可填于此" Foreground="#64748B" FontSize="11.5" VerticalAlignment="Center" Margin="10,0,0,0" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock x:Name="BmHashStatusText" Grid.Column="2" Text="压缩包内多套一层目录时填写" Foreground="#64748B" FontSize="11.5" VerticalAlignment="Center" Margin="10,0,0,0" TextTrimming="CharacterEllipsis"/>
                                 </Grid>
                             </StackPanel>
                         </Border>
 
                         <!-- Card 3: Bin / Shortcuts / Persist -->
-                        <Border Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,0,10">
+                        <Border Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text="3. 可执行程序、快捷方式与数据持久化" FontSize="15" FontWeight="Bold" Foreground="#0F172A" Margin="0,0,0,10"/>
+                                <TextBlock Text="3. 可执行程序、快捷方式与数据持久化" FontSize="14.5" FontWeight="Bold" Foreground="#0F172A" Margin="0,0,0,10"/>
 
                                 <Grid Margin="0,0,0,8">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="78"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Top" Margin="0,4,0,0">
-                                        <TextBlock Text="命令行 (bin)" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold"/>
-                                        <TextBlock Text="每行一个" Foreground="#94A3B8" FontSize="11"/>
+                                        <TextBlock Text="命令行" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold"/>
+                                        <TextBlock Text="bin · 每行" Foreground="#94A3B8" FontSize="11"/>
                                     </StackPanel>
-                                    <TextBox x:Name="BmBinBox" Grid.Column="1" Height="50" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" Padding="8,5" FontSize="12" FontFamily="Consolas" BorderBrush="#CBD5E1" BorderThickness="1" ToolTip="例如：app.exe 或 bin\tool.exe | 别名"/>
+                                    <TextBox x:Name="BmBinBox" Grid.Column="1" Height="50" Style="{StaticResource ModernMultilineInputStyle}" ToolTip="例如：app.exe 或 bin\tool.exe | 别名"/>
                                 </Grid>
 
                                 <Grid Margin="0,0,0,8">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="78"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Top" Margin="0,4,0,0">
                                         <TextBlock Text="快捷方式" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold"/>
                                         <TextBlock Text="路径 | 名称" Foreground="#94A3B8" FontSize="11"/>
                                     </StackPanel>
-                                    <TextBox x:Name="BmShortcutsBox" Grid.Column="1" Height="50" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" Padding="8,5" FontSize="12" FontFamily="Consolas" BorderBrush="#CBD5E1" BorderThickness="1" ToolTip="例如：MyApp.exe | MyApp"/>
+                                    <TextBox x:Name="BmShortcutsBox" Grid.Column="1" Height="50" Style="{StaticResource ModernMultilineInputStyle}" ToolTip="例如：MyApp.exe | MyApp"/>
                                 </Grid>
 
                                 <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="78"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Top" Margin="0,4,0,0">
-                                        <TextBlock Text="持久化 (persist)" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold"/>
-                                        <TextBlock Text="升级保留" Foreground="#94A3B8" FontSize="11"/>
+                                        <TextBlock Text="持久化" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold"/>
+                                        <TextBlock Text="persist" Foreground="#94A3B8" FontSize="11"/>
                                     </StackPanel>
-                                    <TextBox x:Name="BmPersistBox" Grid.Column="1" Height="46" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" Padding="8,5" FontSize="12" FontFamily="Consolas" BorderBrush="#CBD5E1" BorderThickness="1" ToolTip="每行一个文件夹或配置文件名，如 data 或 config.ini"/>
+                                    <TextBox x:Name="BmPersistBox" Grid.Column="1" Height="48" Style="{StaticResource ModernMultilineInputStyle}" ToolTip="每行一个文件夹或配置文件名，如 data 或 config.ini"/>
                                 </Grid>
                             </StackPanel>
                         </Border>
 
                         <!-- Card 4: Auto-update rules -->
-                        <Border Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,0,4">
+                        <Border Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,4">
                             <StackPanel>
-                                <TextBlock Text="4. 自动更新规则 (checkver &amp; autoupdate)" FontSize="15" FontWeight="Bold" Foreground="#0F172A" Margin="0,0,0,10"/>
+                                <TextBlock Text="4. 自动更新规则 (checkver &amp; autoupdate)" FontSize="14.5" FontWeight="Bold" Foreground="#0F172A" Margin="0,0,0,10"/>
 
                                 <Grid Margin="0,0,0,8">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="78"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                     <TextBlock Text="更新模式" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    <ComboBox x:Name="BmUpdateModeBox" Grid.Column="1" Padding="8,5" FontSize="12.5" SelectedIndex="0">
+                                    <ComboBox x:Name="BmUpdateModeBox" Grid.Column="1" Style="{StaticResource ModernComboBoxStyle}" SelectedIndex="0">
                                         <ComboBoxItem Content="不启用自动更新"/>
                                         <ComboBoxItem Content="GitHub Releases 自动检测 (推荐)"/>
                                         <ComboBoxItem Content="通用网页正则抓取"/>
@@ -1302,12 +1449,12 @@ function Read-NewLogText {
                                 <!-- GitHub Releases mode -->
                                 <StackPanel x:Name="BmGitHubUpdatePanel" Visibility="Collapsed">
                                     <Grid Margin="0,0,0,8">
-                                        <Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                        <TextBlock Text="GitHub 仓库" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="78"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="GitHub库" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                         <TextBox x:Name="BmGhRepoBox" Grid.Column="1" Style="{StaticResource ModernInputStyle}" ToolTip="如 https://github.com/user/repo（若软件官网就是该仓库可留空）"/>
                                     </Grid>
                                     <Grid>
-                                        <Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="78"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                         <TextBlock Text="更新 URL" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                         <TextBox x:Name="BmGhAutoUrlBox" Grid.Column="1" Style="{StaticResource ModernInputStyle}" ToolTip="用 $version 代替版本号，例如 .../v$version/app-$version.zip"/>
                                         <Button x:Name="BmGenAutoUrlBtn" Grid.Column="2" Content="从直链生成" Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="12" Margin="8,0,0,0"/>
@@ -1317,19 +1464,19 @@ function Read-NewLogText {
                                 <!-- Regex mode -->
                                 <StackPanel x:Name="BmRegexUpdatePanel" Visibility="Collapsed">
                                     <Grid Margin="0,0,0,8">
-                                        <Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="78"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                         <TextBlock Text="检测网页" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                         <TextBox x:Name="BmRegexUrlBox" Grid.Column="1" Style="{StaticResource ModernInputStyle}"/>
                                     </Grid>
                                     <Grid Margin="0,0,0,8">
-                                        <Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                        <TextBlock Text="版本号正则" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="78"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="版本正则" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                         <TextBox x:Name="BmRegexPatternBox" Grid.Column="1" Style="{StaticResource ModernInputStyle}" FontFamily="Consolas" Text="([\d.]+)"/>
                                         <Button x:Name="BmTestRegexBtn" Grid.Column="2" Content="测试抓取" Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="12" Margin="8,0,0,0"/>
                                     </Grid>
-                                    <TextBlock x:Name="BmRegexResultText" Text="" Foreground="#2563EB" FontSize="12" Margin="90,0,0,8" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="BmRegexResultText" Text="" Foreground="#2563EB" FontSize="12" Margin="78,0,0,8" TextWrapping="Wrap"/>
                                     <Grid>
-                                        <Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="78"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                         <TextBlock Text="更新 URL" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                         <TextBox x:Name="BmRegexAutoUrlBox" Grid.Column="1" Style="{StaticResource ModernInputStyle}" ToolTip="用 $version 代替版本号"/>
                                     </Grid>
@@ -1362,9 +1509,10 @@ function Read-NewLogText {
                                     </Button>
                                 </Grid>
                             </Border>
-                            <TextBox x:Name="BmJsonPreviewBox" Grid.Row="1" Background="Transparent" Foreground="#93C5FD" BorderThickness="0" Padding="12,10" FontFamily="Consolas" FontSize="11.5" IsReadOnly="True" TextWrapping="NoWrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Margin="0,0,3,3">
+                            <TextBox x:Name="BmJsonPreviewBox" Grid.Row="1" Background="Transparent" Foreground="#93C5FD" BorderThickness="0" Padding="12,10,8,6" FontFamily="Consolas" FontSize="11.5" IsReadOnly="True" TextWrapping="NoWrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Margin="0,0,4,4">
                                 <TextBox.Resources>
                                     <Style TargetType="ScrollBar" BasedOn="{StaticResource DarkScrollBarStyle}"/>
+                                    <Style TargetType="ScrollViewer" BasedOn="{StaticResource DarkNoCornerScrollViewerStyle}"/>
                                 </TextBox.Resources>
                             </TextBox>
                         </Grid>
@@ -1520,10 +1668,14 @@ $closeButton.Add_Click({
 
 $window.Add_StateChanged({
     if ($window.WindowState -eq [System.Windows.WindowState]::Maximized) {
+        $window.MaxHeight = [System.Windows.SystemParameters]::MaximizedPrimaryScreenHeight
+        $window.MaxWidth = [System.Windows.SystemParameters]::MaximizedPrimaryScreenWidth
         $rootGrid.Margin = [System.Windows.Thickness]::new(7)
         $maxButtonIcon.Data = [System.Windows.Media.Geometry]::Parse('M 2.5,2.5 L 2.5,0.5 L 9.5,0.5 L 9.5,7.5 L 7.5,7.5 M 0.5,2.5 L 7.5,2.5 L 7.5,9.5 L 0.5,9.5 Z')
     }
     else {
+        $window.MaxHeight = [double]::PositiveInfinity
+        $window.MaxWidth = [double]::PositiveInfinity
         $rootGrid.Margin = [System.Windows.Thickness]::new(0)
         $maxButtonIcon.Data = [System.Windows.Media.Geometry]::Parse('M 0.5,0.5 L 9.5,0.5 L 9.5,9.5 L 0.5,9.5 Z')
     }
@@ -2281,7 +2433,10 @@ $newBucketBtn = $window.FindName('NewBucketBtn')
 $openBucketBtn = $window.FindName('OpenBucketBtn')
 $bucketRepoPathText = $window.FindName('BucketRepoPathText')
 $newManifestBtn = $window.FindName('NewManifestBtn')
+$bucketManifestFilterBox = $window.FindName('BucketManifestFilterBox')
+$bucketManifestFilterHint = $window.FindName('BucketManifestFilterHint')
 $bucketManifestListPanel = $window.FindName('BucketManifestListPanel')
+$bucketSidebarFooterText = $window.FindName('BucketSidebarFooterText')
 
 $bmEditingFileText = $window.FindName('BmEditingFileText')
 $bmAppNameBox = $window.FindName('BmAppNameBox')
@@ -2772,6 +2927,8 @@ function Load-ManifestIntoForm {
 }
 
 function Refresh-BucketManifestList {
+    param([string]$Filter = $bucketManifestFilterBox.Text)
+
     $bucketManifestListPanel.Children.Clear()
     $script:BucketManifestButtons.Clear()
 
@@ -2784,8 +2941,8 @@ function Refresh-BucketManifestList {
         [void][System.IO.Directory]::CreateDirectory($bucketSub)
     }
 
-    $files = @(Get-ChildItem -LiteralPath $bucketSub -Filter '*.json' -File -ErrorAction SilentlyContinue | Sort-Object Name)
-    if ($files.Count -eq 0) {
+    $allFiles = @(Get-ChildItem -LiteralPath $bucketSub -Filter '*.json' -File -ErrorAction SilentlyContinue | Sort-Object Name)
+    if ($allFiles.Count -eq 0) {
         $emptyTb = [System.Windows.Controls.TextBlock]::new()
         $emptyTb.Text = '暂无 .json 清单，点击「+ 新建清单」开始制作'
         $emptyTb.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#64748B')
@@ -2793,10 +2950,22 @@ function Refresh-BucketManifestList {
         $emptyTb.TextWrapping = 'Wrap'
         $emptyTb.Margin = [System.Windows.Thickness]::new(16, 10, 16, 10)
         [void]$bucketManifestListPanel.Children.Add($emptyTb)
+        $bucketSidebarFooterText.Text = '共 0 个软件清单'
         return
     }
 
-    foreach ($f in $files) {
+    $kw = if ($null -ne $Filter) { $Filter.Trim() } else { '' }
+    $matched = if ([string]::IsNullOrWhiteSpace($kw)) {
+        $allFiles
+    }
+    else {
+        @($allFiles | Where-Object { [System.IO.Path]::GetFileNameWithoutExtension($_.Name) -like "*$kw*" })
+    }
+
+    $maxShow = 120
+    $toShow = if ($matched.Count -gt $maxShow) { $matched[0..($maxShow - 1)] } else { $matched }
+
+    foreach ($f in $toShow) {
         $btn = [System.Windows.Controls.Button]::new()
         $btn.Content = [System.IO.Path]::GetFileNameWithoutExtension($f.Name)
         $btn.DataContext = $f.FullName
@@ -2811,7 +2980,22 @@ function Refresh-BucketManifestList {
         [void]$bucketManifestListPanel.Children.Add($btn)
         [void]$script:BucketManifestButtons.Add($btn)
     }
+
+    if ($matched.Count -gt $maxShow) {
+        $bucketSidebarFooterText.Text = "显示前 $maxShow / $($matched.Count) 个，输入关键词筛选"
+    }
+    elseif ([string]::IsNullOrWhiteSpace($kw)) {
+        $bucketSidebarFooterText.Text = "共 $($allFiles.Count) 个软件清单"
+    }
+    else {
+        $bucketSidebarFooterText.Text = "匹配 $($matched.Count) / $($allFiles.Count) 个"
+    }
 }
+
+$bucketManifestFilterBox.Add_TextChanged({
+    $bucketManifestFilterHint.Visibility = if ([string]::IsNullOrEmpty($bucketManifestFilterBox.Text)) { 'Visible' } else { 'Collapsed' }
+    Refresh-BucketManifestList $bucketManifestFilterBox.Text
+})
 
 function Open-BucketRepoFolder {
     param([string]$FolderPath)
@@ -2937,38 +3121,96 @@ jobs:
 function Show-NewBucketDialog {
     $dlg = [System.Windows.Window]::new()
     $dlg.Title = '新建 Scoop Bucket 仓库'
-    $dlg.Width = 440
-    $dlg.Height = 250
+    $dlg.Width = 490
+    $dlg.SizeToContent = 'Height'
     $dlg.WindowStartupLocation = 'CenterOwner'
     $dlg.Owner = $window
     $dlg.ResizeMode = 'NoResize'
+    $dlg.WindowStyle = 'None'
+    $dlg.BorderThickness = [System.Windows.Thickness]::new(1)
+    $dlg.BorderBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#CBD5E1')
     $dlg.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#F8FAFC')
     $dlg.FontFamily = $window.FontFamily
+    try { $dlg.Icon = $window.Icon } catch {}
+
+    $chrome = [System.Windows.Shell.WindowChrome]::new()
+    $chrome.CaptionHeight = 38
+    $chrome.GlassFrameThickness = [System.Windows.Thickness]::new(0)
+    $chrome.CornerRadius = [System.Windows.CornerRadius]::new(0)
+    $chrome.UseAeroCaptionButtons = $false
+    [System.Windows.Shell.WindowChrome]::SetWindowChrome($dlg, $chrome)
+
+    $dlg.Add_SourceInitialized({
+        try {
+            $h = [System.Windows.Interop.WindowInteropHelper]::new($dlg).Handle
+            if ($h -ne [IntPtr]::Zero) {
+                $cp = 2
+                [void][Win11Dwm]::DwmSetWindowAttribute($h, 33, [ref]$cp, 4)
+            }
+        }
+        catch {
+        }
+    })
+
+    $root = [System.Windows.Controls.StackPanel]::new()
+
+    # Custom Title Bar
+    $header = [System.Windows.Controls.Grid]::new()
+    $header.Height = 38
+    $header.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#FFFFFF')
+    $titleTb = [System.Windows.Controls.TextBlock]::new()
+    $titleTb.Text = '新建 Scoop Bucket 仓库'
+    $titleTb.FontSize = 13.5
+    $titleTb.FontWeight = [System.Windows.FontWeights]::Bold
+    $titleTb.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#0F172A')
+    $titleTb.VerticalAlignment = 'Center'
+    $titleTb.Margin = [System.Windows.Thickness]::new(16, 0, 0, 0)
+    [void]$header.Children.Add($titleTb)
+
+    $closeDlgBtn = [System.Windows.Controls.Button]::new()
+    $closeDlgBtn.Style = $window.FindResource('CloseButtonStyle')
+    $closeDlgBtn.HorizontalAlignment = 'Right'
+    $closeDlgBtn.Width = 42
+    $closePath = [System.Windows.Shapes.Path]::new()
+    $closePath.Data = [System.Windows.Media.Geometry]::Parse('M 0.5,0.5 L 9.5,9.5 M 9.5,0.5 L 0.5,9.5')
+    $closePath.Width = 10
+    $closePath.Height = 10
+    $closePath.StrokeThickness = 1.1
+    $closePath.Stroke = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#475569')
+    $closeDlgBtn.Content = $closePath
+    $closeDlgBtn.Add_Click({ $dlg.DialogResult = $false; $dlg.Close() })
+    [void]$header.Children.Add($closeDlgBtn)
+    [void]$root.Children.Add($header)
 
     $sp = [System.Windows.Controls.StackPanel]::new()
-    $sp.Margin = [System.Windows.Thickness]::new(18)
+    $sp.Margin = [System.Windows.Thickness]::new(18, 14, 18, 18)
 
     $l1 = [System.Windows.Controls.TextBlock]::new()
     $l1.Text = 'Bucket 名称（例如 my-bucket）'
+    $l1.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#334155')
+    $l1.FontSize = 12.5
     $l1.FontWeight = [System.Windows.FontWeights]::SemiBold
-    $l1.Margin = [System.Windows.Thickness]::new(0, 0, 0, 4)
+    $l1.Margin = [System.Windows.Thickness]::new(0, 0, 0, 6)
     [void]$sp.Children.Add($l1)
 
     $nameBox = [System.Windows.Controls.TextBox]::new()
+    $nameBox.Style = $window.FindResource('ModernInputStyle')
     $nameBox.Text = 'my-scoop-bucket'
-    $nameBox.Padding = [System.Windows.Thickness]::new(8, 6, 8, 6)
-    $nameBox.Margin = [System.Windows.Thickness]::new(0, 0, 0, 12)
+    $nameBox.Margin = [System.Windows.Thickness]::new(0, 0, 0, 14)
     [void]$sp.Children.Add($nameBox)
 
     $l2 = [System.Windows.Controls.TextBlock]::new()
-    $l2.Text = 'GitHub 仓库地址（可选，如 https://github.com/你的用户名/仓库名.git）'
+    $l2.Text = 'GitHub 仓库地址（可选，如 https://github.com/用户名/仓库名.git）'
+    $l2.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#334155')
+    $l2.FontSize = 12.5
     $l2.FontWeight = [System.Windows.FontWeights]::SemiBold
-    $l2.Margin = [System.Windows.Thickness]::new(0, 0, 0, 4)
+    $l2.TextWrapping = 'Wrap'
+    $l2.Margin = [System.Windows.Thickness]::new(0, 0, 0, 6)
     [void]$sp.Children.Add($l2)
 
     $urlBox = [System.Windows.Controls.TextBox]::new()
-    $urlBox.Padding = [System.Windows.Thickness]::new(8, 6, 8, 6)
-    $urlBox.Margin = [System.Windows.Thickness]::new(0, 0, 0, 16)
+    $urlBox.Style = $window.FindResource('ModernInputStyle')
+    $urlBox.Margin = [System.Windows.Thickness]::new(0, 0, 0, 18)
     [void]$sp.Children.Add($urlBox)
 
     $btnPanel = [System.Windows.Controls.StackPanel]::new()
@@ -2977,22 +3219,20 @@ function Show-NewBucketDialog {
 
     $okBtn = [System.Windows.Controls.Button]::new()
     $okBtn.Content = '选择文件夹并创建'
-    $okBtn.Padding = [System.Windows.Thickness]::new(14, 7, 14, 7)
-    $okBtn.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#2563EB')
-    $okBtn.Foreground = [System.Windows.Media.Brushes]::White
-    $okBtn.BorderThickness = [System.Windows.Thickness]::new(0)
-    $okBtn.Margin = [System.Windows.Thickness]::new(0, 0, 8, 0)
+    $okBtn.Style = $window.FindResource('PrimaryButtonStyle')
+    $okBtn.Margin = [System.Windows.Thickness]::new(0, 0, 10, 0)
     $okBtn.Add_Click({ $dlg.DialogResult = $true; $dlg.Close() })
 
     $cancelBtn = [System.Windows.Controls.Button]::new()
     $cancelBtn.Content = '取消'
-    $cancelBtn.Padding = [System.Windows.Thickness]::new(14, 7, 14, 7)
+    $cancelBtn.Style = $window.FindResource('SecondaryButtonStyle')
     $cancelBtn.Add_Click({ $dlg.DialogResult = $false; $dlg.Close() })
 
     [void]$btnPanel.Children.Add($okBtn)
     [void]$btnPanel.Children.Add($cancelBtn)
     [void]$sp.Children.Add($btnPanel)
-    $dlg.Content = $sp
+    [void]$root.Children.Add($sp)
+    $dlg.Content = $root
 
     if ($dlg.ShowDialog() -ne $true) { return }
 
