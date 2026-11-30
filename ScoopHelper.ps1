@@ -722,9 +722,9 @@ function Read-NewLogText {
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <!-- Brand Header -->
-                <StackPanel Grid.Row="0" Margin="18,16,18,12">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <!-- Brand Header + Mode Switcher -->
+                <StackPanel Grid.Row="0" Margin="16,16,16,10">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="2,0,0,12">
                         <Border Width="28" Height="28" CornerRadius="7" Background="#2563EB" Margin="0,0,10,0">
                             <TextBlock Text="S" Foreground="#FFFFFF" FontWeight="Bold" FontSize="15" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
@@ -733,28 +733,106 @@ function Read-NewLogText {
                             <TextBlock Text="Windows 软件包管理面板" Foreground="#94A3B8" FontSize="11"/>
                         </StackPanel>
                     </StackPanel>
+
+                    <!-- Mode Segmented Switcher -->
+                    <Border Background="#151922" CornerRadius="7" Padding="3">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="ModeCommandsBtn" Grid.Column="0" Content="日常命令" Height="28" FontSize="12" FontWeight="SemiBold" Cursor="Hand" BorderThickness="0" Background="#2563EB" Foreground="#FFFFFF">
+                                <Button.Resources>
+                                    <Style TargetType="Border"><Setter Property="CornerRadius" Value="5"/></Style>
+                                </Button.Resources>
+                            </Button>
+                            <Button x:Name="ModeBucketBtn" Grid.Column="1" Content="Bucket 制作" Height="28" FontSize="12" FontWeight="Normal" Cursor="Hand" BorderThickness="0" Background="Transparent" Foreground="#94A3B8">
+                                <Button.Resources>
+                                    <Style TargetType="Border"><Setter Property="CornerRadius" Value="5"/></Style>
+                                </Button.Resources>
+                            </Button>
+                        </Grid>
+                    </Border>
                 </StackPanel>
 
-                <!-- Sidebar Filter -->
-                <Border Grid.Row="1" Margin="12,0,12,10" Background="#293244" CornerRadius="6" BorderBrush="#334155" BorderThickness="1">
-                    <Grid>
-                        <TextBox x:Name="SidebarFilterBox" Background="Transparent" Foreground="#F1F5F9" CaretBrush="#F1F5F9" BorderThickness="0" Padding="10,6" FontSize="12"/>
-                        <TextBlock x:Name="SidebarFilterHint" Text="筛选命令..." Foreground="#64748B" FontSize="12" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                <!-- Mode 1 Sidebar: Commands -->
+                <Grid x:Name="CommandsSidebarPanel" Grid.Row="1" Grid.RowSpan="3">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Sidebar Filter -->
+                    <Border Grid.Row="0" Margin="12,0,12,10" Background="#293244" CornerRadius="6" BorderBrush="#334155" BorderThickness="1">
+                        <Grid>
+                            <TextBox x:Name="SidebarFilterBox" Background="Transparent" Foreground="#F1F5F9" CaretBrush="#F1F5F9" BorderThickness="0" Padding="10,6" FontSize="12"/>
+                            <TextBlock x:Name="SidebarFilterHint" Text="筛选命令..." Foreground="#64748B" FontSize="12" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- Navigation List -->
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,2,0">
+                        <ScrollViewer.Resources>
+                            <Style TargetType="ScrollBar" BasedOn="{StaticResource DarkScrollBarStyle}"/>
+                        </ScrollViewer.Resources>
+                        <StackPanel x:Name="NavContainer" Margin="0,0,0,12"/>
+                    </ScrollViewer>
+
+                    <!-- Sidebar Footer -->
+                    <Border Grid.Row="2" BorderBrush="#2D3748" BorderThickness="0,1,0,0" Padding="14,10">
+                        <TextBlock x:Name="SidebarFooterText" Text="共 23 项常用操作" Foreground="#64748B" FontSize="11"/>
+                    </Border>
+                </Grid>
+
+                <!-- Mode 2 Sidebar: Bucket Studio -->
+                <Grid x:Name="BucketSidebarPanel" Grid.Row="1" Grid.RowSpan="3" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" Margin="12,0,12,10">
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="6"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="NewBucketBtn" Grid.Column="0" Content="+ 新建仓库" Height="30" Background="#2563EB" Foreground="#FFFFFF" BorderThickness="0" FontSize="12" FontWeight="SemiBold" Cursor="Hand">
+                                <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="5"/></Style></Button.Resources>
+                            </Button>
+                            <Button x:Name="OpenBucketBtn" Grid.Column="2" Content="打开仓库" Height="30" Background="#293244" Foreground="#E2E8F0" BorderBrush="#334155" BorderThickness="1" FontSize="12" Cursor="Hand">
+                                <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="5"/></Style></Button.Resources>
+                            </Button>
+                        </Grid>
+                        <TextBlock x:Name="BucketRepoPathText" Text="尚未打开 Bucket 仓库" Foreground="#94A3B8" FontSize="11" TextTrimming="CharacterEllipsis" Margin="2,2,2,0"/>
+                    </StackPanel>
+
+                    <Grid Grid.Row="1" Margin="12,0,12,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="软件清单 (bucket/*.json)" Foreground="#64748B" FontSize="11" FontWeight="Bold" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                        <Button x:Name="NewManifestBtn" Grid.Column="1" Content="+ 新建清单" Padding="8,3" Background="#293244" Foreground="#93C5FD" BorderThickness="0" FontSize="11" FontWeight="SemiBold" Cursor="Hand">
+                            <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="4"/></Style></Button.Resources>
+                        </Button>
                     </Grid>
-                </Border>
 
-                <!-- Navigation List -->
-                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,2,0">
-                    <ScrollViewer.Resources>
-                        <Style TargetType="ScrollBar" BasedOn="{StaticResource DarkScrollBarStyle}"/>
-                    </ScrollViewer.Resources>
-                    <StackPanel x:Name="NavContainer" Margin="0,0,0,12"/>
-                </ScrollViewer>
+                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,2,0">
+                        <ScrollViewer.Resources>
+                            <Style TargetType="ScrollBar" BasedOn="{StaticResource DarkScrollBarStyle}"/>
+                        </ScrollViewer.Resources>
+                        <StackPanel x:Name="BucketManifestListPanel" Margin="0,0,0,12"/>
+                    </ScrollViewer>
 
-                <!-- Sidebar Footer -->
-                <Border Grid.Row="3" BorderBrush="#2D3748" BorderThickness="0,1,0,0" Padding="14,10">
-                    <TextBlock x:Name="SidebarFooterText" Text="共 20 项常用操作" Foreground="#64748B" FontSize="11"/>
-                </Border>
+                    <Border Grid.Row="3" BorderBrush="#2D3748" BorderThickness="0,1,0,0" Padding="14,10">
+                        <TextBlock x:Name="BucketSidebarFooterText" Text="支持拖拽 .zip/.exe 算哈希" Foreground="#64748B" FontSize="11"/>
+                    </Border>
+                </Grid>
             </Grid>
         </Border>
 
@@ -780,8 +858,8 @@ function Read-NewLogText {
                 </StackPanel>
             </Grid>
 
-            <!-- Right Main Content -->
-            <Grid Grid.Row="1" Margin="18,4,18,12">
+            <!-- Right Main Content: Mode 1 (Commands) -->
+            <Grid x:Name="CommandsMainPanel" Grid.Row="1" Margin="18,4,18,12">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
@@ -1025,6 +1103,307 @@ function Read-NewLogText {
                 <TextBlock x:Name="FooterLogText" Text="日志目录：logs" Foreground="#64748B" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
                 <TextBlock Text="按 Enter 可快速执行当前命令" Foreground="#94A3B8" FontSize="11.5" Grid.Column="1"/>
             </Grid>
+            </Grid>
+
+            <!-- Right Main Content: Mode 2 (Bucket Studio) -->
+            <Grid x:Name="BucketMainPanel" Grid.Row="1" Margin="16,4,16,12" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="12"/>
+                    <ColumnDefinition Width="345"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Left Scrollable Form -->
+                <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,0">
+                    <StackPanel>
+                        <!-- Card 1: Basic Info -->
+                        <Border Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,0,10">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <TextBlock Text="1. 基础信息" FontSize="15" FontWeight="Bold" Foreground="#0F172A"/>
+                                    <TextBlock x:Name="BmEditingFileText" Text="新建软件清单" HorizontalAlignment="Right" Foreground="#2563EB" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="90"/><ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="64"/><ColumnDefinition Width="120"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="软件名称 *" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="BmAppNameBox" Grid.Column="1" Style="{StaticResource ModernInputStyle}" ToolTip="将自动规范为小写字母和连字符"/>
+                                    <TextBlock Text="版本号 *" Grid.Column="3" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="BmVersionBox" Grid.Column="4" Style="{StaticResource ModernInputStyle}"/>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="90"/><ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="软件简介" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="BmDescBox" Grid.Column="1" Style="{StaticResource ModernInputStyle}"/>
+                                </Grid>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="90"/><ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="64"/><ColumnDefinition Width="120"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="软件官网" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="BmHomepageBox" Grid.Column="1" Style="{StaticResource ModernInputStyle}"/>
+                                    <TextBlock Text="开源协议" Grid.Column="3" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <ComboBox x:Name="BmLicenseBox" Grid.Column="4" IsEditable="True" Padding="8,6" FontSize="12.5" VerticalContentAlignment="Center">
+                                        <ComboBoxItem Content="MIT" IsSelected="True"/>
+                                        <ComboBoxItem Content="Apache-2.0"/>
+                                        <ComboBoxItem Content="GPL-3.0-only"/>
+                                        <ComboBoxItem Content="BSD-3-Clause"/>
+                                        <ComboBoxItem Content="MPL-2.0"/>
+                                        <ComboBoxItem Content="Freeware"/>
+                                        <ComboBoxItem Content="Proprietary"/>
+                                        <ComboBoxItem Content="Unknown"/>
+                                    </ComboBox>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Card 2: Download & Hash (Drag & Drop supported) -->
+                        <Border x:Name="BmHashDropCard" AllowDrop="True" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,0,10">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <TextBlock Text="2. 安装包与 SHA256（支持直接拖入本地 .zip / .exe 算哈希）" FontSize="14.5" FontWeight="Bold" Foreground="#0F172A"/>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="90"/><ColumnDefinition Width="210"/><ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="架构模式" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <ComboBox x:Name="BmArchModeBox" Grid.Column="1" Padding="8,5" FontSize="12.5" SelectedIndex="0">
+                                        <ComboBoxItem Content="通用架构 (不区分 64/32位)"/>
+                                        <ComboBoxItem Content="区分 64位 / 32位"/>
+                                    </ComboBox>
+                                    <Button x:Name="BmPickLocalHashBtn" Grid.Column="2" Content="选本地文件算哈希..." Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Right" Padding="10,5" FontSize="12"/>
+                                </Grid>
+
+                                <!-- Universal URL + Hash -->
+                                <StackPanel x:Name="BmUniversalPanel">
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="90"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="下载直链" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="BmUrlBox" Grid.Column="1" Style="{StaticResource ModernInputStyle}"/>
+                                        <Button x:Name="BmCalcHashBtn" Grid.Column="2" Content="下载算哈希" Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="12" Margin="8,0,0,0"/>
+                                    </Grid>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="90"/><ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="SHA256" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="BmHashBox" Grid.Column="1" Style="{StaticResource ModernInputStyle}" FontFamily="Consolas"/>
+                                    </Grid>
+                                </StackPanel>
+
+                                <!-- Split 64/32 Arch -->
+                                <StackPanel x:Name="BmSplitArchPanel" Visibility="Collapsed">
+                                    <Grid Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="90"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="64位直链" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="BmUrl64Box" Grid.Column="1" Style="{StaticResource ModernInputStyle}"/>
+                                        <Button x:Name="BmCalcHash64Btn" Grid.Column="2" Content="下载算哈希" Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="12" Margin="8,0,0,0"/>
+                                    </Grid>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="90"/><ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="64位 SHA256" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="BmHash64Box" Grid.Column="1" Style="{StaticResource ModernInputStyle}" FontFamily="Consolas"/>
+                                    </Grid>
+                                    <Grid Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="90"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="32位直链" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="BmUrl32Box" Grid.Column="1" Style="{StaticResource ModernInputStyle}"/>
+                                        <Button x:Name="BmCalcHash32Btn" Grid.Column="2" Content="下载算哈希" Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="12" Margin="8,0,0,0"/>
+                                    </Grid>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="90"/><ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="32位 SHA256" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="BmHash32Box" Grid.Column="1" Style="{StaticResource ModernInputStyle}" FontFamily="Consolas"/>
+                                    </Grid>
+                                </StackPanel>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="90"/><ColumnDefinition Width="200"/><ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="解压子目录" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <TextBox x:Name="BmExtractDirBox" Grid.Column="1" Style="{StaticResource ModernInputStyle}"/>
+                                    <TextBlock x:Name="BmHashStatusText" Grid.Column="2" Text="提示：压缩包内若多套一层目录可填于此" Foreground="#64748B" FontSize="11.5" VerticalAlignment="Center" Margin="10,0,0,0" TextTrimming="CharacterEllipsis"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Card 3: Bin / Shortcuts / Persist -->
+                        <Border Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="3. 可执行程序、快捷方式与数据持久化" FontSize="15" FontWeight="Bold" Foreground="#0F172A" Margin="0,0,0,10"/>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Top" Margin="0,4,0,0">
+                                        <TextBlock Text="命令行 (bin)" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold"/>
+                                        <TextBlock Text="每行一个" Foreground="#94A3B8" FontSize="11"/>
+                                    </StackPanel>
+                                    <TextBox x:Name="BmBinBox" Grid.Column="1" Height="50" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" Padding="8,5" FontSize="12" FontFamily="Consolas" BorderBrush="#CBD5E1" BorderThickness="1" ToolTip="例如：app.exe 或 bin\tool.exe | 别名"/>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Top" Margin="0,4,0,0">
+                                        <TextBlock Text="快捷方式" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold"/>
+                                        <TextBlock Text="路径 | 名称" Foreground="#94A3B8" FontSize="11"/>
+                                    </StackPanel>
+                                    <TextBox x:Name="BmShortcutsBox" Grid.Column="1" Height="50" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" Padding="8,5" FontSize="12" FontFamily="Consolas" BorderBrush="#CBD5E1" BorderThickness="1" ToolTip="例如：MyApp.exe | MyApp"/>
+                                </Grid>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Top" Margin="0,4,0,0">
+                                        <TextBlock Text="持久化 (persist)" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold"/>
+                                        <TextBlock Text="升级保留" Foreground="#94A3B8" FontSize="11"/>
+                                    </StackPanel>
+                                    <TextBox x:Name="BmPersistBox" Grid.Column="1" Height="46" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" Padding="8,5" FontSize="12" FontFamily="Consolas" BorderBrush="#CBD5E1" BorderThickness="1" ToolTip="每行一个文件夹或配置文件名，如 data 或 config.ini"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Card 4: Auto-update rules -->
+                        <Border Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,0,4">
+                            <StackPanel>
+                                <TextBlock Text="4. 自动更新规则 (checkver &amp; autoupdate)" FontSize="15" FontWeight="Bold" Foreground="#0F172A" Margin="0,0,0,10"/>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="更新模式" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <ComboBox x:Name="BmUpdateModeBox" Grid.Column="1" Padding="8,5" FontSize="12.5" SelectedIndex="0">
+                                        <ComboBoxItem Content="不启用自动更新"/>
+                                        <ComboBoxItem Content="GitHub Releases 自动检测 (推荐)"/>
+                                        <ComboBoxItem Content="通用网页正则抓取"/>
+                                    </ComboBox>
+                                </Grid>
+
+                                <!-- GitHub Releases mode -->
+                                <StackPanel x:Name="BmGitHubUpdatePanel" Visibility="Collapsed">
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="GitHub 仓库" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="BmGhRepoBox" Grid.Column="1" Style="{StaticResource ModernInputStyle}" ToolTip="如 https://github.com/user/repo（若软件官网就是该仓库可留空）"/>
+                                    </Grid>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="更新 URL" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="BmGhAutoUrlBox" Grid.Column="1" Style="{StaticResource ModernInputStyle}" ToolTip="用 $version 代替版本号，例如 .../v$version/app-$version.zip"/>
+                                        <Button x:Name="BmGenAutoUrlBtn" Grid.Column="2" Content="从直链生成" Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="12" Margin="8,0,0,0"/>
+                                    </Grid>
+                                </StackPanel>
+
+                                <!-- Regex mode -->
+                                <StackPanel x:Name="BmRegexUpdatePanel" Visibility="Collapsed">
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="检测网页" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="BmRegexUrlBox" Grid.Column="1" Style="{StaticResource ModernInputStyle}"/>
+                                    </Grid>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="版本号正则" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="BmRegexPatternBox" Grid.Column="1" Style="{StaticResource ModernInputStyle}" FontFamily="Consolas" Text="([\d.]+)"/>
+                                        <Button x:Name="BmTestRegexBtn" Grid.Column="2" Content="测试抓取" Style="{StaticResource SecondaryButtonStyle}" Padding="10,6" FontSize="12" Margin="8,0,0,0"/>
+                                    </Grid>
+                                    <TextBlock x:Name="BmRegexResultText" Text="" Foreground="#2563EB" FontSize="12" Margin="90,0,0,8" TextWrapping="Wrap"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="更新 URL" Foreground="#334155" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="BmRegexAutoUrlBox" Grid.Column="1" Style="{StaticResource ModernInputStyle}" ToolTip="用 $version 代替版本号"/>
+                                    </Grid>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Right Preview + Test & Publish -->
+                <Grid Grid.Column="2">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="10"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Live JSON Preview -->
+                    <Border Grid.Row="0" Background="#0F172A" CornerRadius="10" BorderBrush="#1E293B" BorderThickness="1">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <Border Grid.Row="0" Background="#1E293B" CornerRadius="10,10,0,0" Padding="12,7">
+                                <Grid>
+                                    <TextBlock Text="实时 JSON 预览" Foreground="#E2E8F0" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <Button x:Name="BmCopyJsonBtn" Content="复制 JSON" HorizontalAlignment="Right" Padding="8,3" FontSize="11.5" Background="#334155" Foreground="#F8FAFC" BorderThickness="0" Cursor="Hand">
+                                        <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="4"/></Style></Button.Resources>
+                                    </Button>
+                                </Grid>
+                            </Border>
+                            <TextBox x:Name="BmJsonPreviewBox" Grid.Row="1" Background="Transparent" Foreground="#93C5FD" BorderThickness="0" Padding="12,10" FontFamily="Consolas" FontSize="11.5" IsReadOnly="True" TextWrapping="NoWrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Margin="0,0,3,3">
+                                <TextBox.Resources>
+                                    <Style TargetType="ScrollBar" BasedOn="{StaticResource DarkScrollBarStyle}"/>
+                                </TextBox.Resources>
+                            </TextBox>
+                        </Grid>
+                    </Border>
+
+                    <!-- Save, Test & Publish Card -->
+                    <Border Grid.Row="2" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="14,12">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="8"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="BmSaveJsonBtn" Grid.Column="0" Content="保存 JSON" Style="{StaticResource PrimaryButtonStyle}" Padding="10,7" FontSize="12.5"/>
+                                <Button x:Name="BmTestInstallBtn" Grid.Column="2" Content="本地测试安装" Style="{StaticResource SecondaryButtonStyle}" Padding="10,7" FontSize="12.5"/>
+                            </Grid>
+
+                            <TextBlock Text="Git 提交说明" Foreground="#475569" FontSize="11.5" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="8"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="BmCommitMsgBox" Grid.Column="0" Style="{StaticResource ModernInputStyle}" FontSize="12" Padding="8,5"/>
+                                <Button x:Name="BmGitPushBtn" Grid.Column="2" Content="一键 Git 推送" Style="{StaticResource PrimaryButtonStyle}" Padding="12,6" FontSize="12"/>
+                            </Grid>
+
+                            <Border Background="#0F172A" CornerRadius="6" Padding="8,6">
+                                <TextBox x:Name="BmActionLogBox" Height="96" Background="Transparent" Foreground="#CBD5E1" BorderThickness="0" FontFamily="Consolas" FontSize="11" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto">
+                                    <TextBox.Resources>
+                                        <Style TargetType="ScrollBar" BasedOn="{StaticResource DarkScrollBarStyle}"/>
+                                    </TextBox.Resources>
+                                </TextBox>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </Grid>
             </Grid>
         </Grid>
     </Grid>
@@ -1882,10 +2261,1148 @@ $runButton.Add_Click({
     Start-ScoopCommand $commandText
 })
 
+# =====================================================================
+# Bucket Studio (Mode 2)
+# =====================================================================
+$script:BucketRepoDir = $null
+$script:CurrentManifestPath = $null
+$script:BucketManifestButtons = New-Object System.Collections.Generic.List[System.Windows.Controls.Button]
+$script:BucketBusy = $false
+$script:SuppressBucketPreview = $false
+
+$modeCommandsBtn = $window.FindName('ModeCommandsBtn')
+$modeBucketBtn = $window.FindName('ModeBucketBtn')
+$commandsSidebarPanel = $window.FindName('CommandsSidebarPanel')
+$bucketSidebarPanel = $window.FindName('BucketSidebarPanel')
+$commandsMainPanel = $window.FindName('CommandsMainPanel')
+$bucketMainPanel = $window.FindName('BucketMainPanel')
+
+$newBucketBtn = $window.FindName('NewBucketBtn')
+$openBucketBtn = $window.FindName('OpenBucketBtn')
+$bucketRepoPathText = $window.FindName('BucketRepoPathText')
+$newManifestBtn = $window.FindName('NewManifestBtn')
+$bucketManifestListPanel = $window.FindName('BucketManifestListPanel')
+
+$bmEditingFileText = $window.FindName('BmEditingFileText')
+$bmAppNameBox = $window.FindName('BmAppNameBox')
+$bmVersionBox = $window.FindName('BmVersionBox')
+$bmDescBox = $window.FindName('BmDescBox')
+$bmHomepageBox = $window.FindName('BmHomepageBox')
+$bmLicenseBox = $window.FindName('BmLicenseBox')
+
+$bmHashDropCard = $window.FindName('BmHashDropCard')
+$bmArchModeBox = $window.FindName('BmArchModeBox')
+$bmPickLocalHashBtn = $window.FindName('BmPickLocalHashBtn')
+$bmUniversalPanel = $window.FindName('BmUniversalPanel')
+$bmSplitArchPanel = $window.FindName('BmSplitArchPanel')
+$bmUrlBox = $window.FindName('BmUrlBox')
+$bmHashBox = $window.FindName('BmHashBox')
+$bmCalcHashBtn = $window.FindName('BmCalcHashBtn')
+$bmUrl64Box = $window.FindName('BmUrl64Box')
+$bmHash64Box = $window.FindName('BmHash64Box')
+$bmCalcHash64Btn = $window.FindName('BmCalcHash64Btn')
+$bmUrl32Box = $window.FindName('BmUrl32Box')
+$bmHash32Box = $window.FindName('BmHash32Box')
+$bmCalcHash32Btn = $window.FindName('BmCalcHash32Btn')
+$bmExtractDirBox = $window.FindName('BmExtractDirBox')
+$bmHashStatusText = $window.FindName('BmHashStatusText')
+
+$bmBinBox = $window.FindName('BmBinBox')
+$bmShortcutsBox = $window.FindName('BmShortcutsBox')
+$bmPersistBox = $window.FindName('BmPersistBox')
+
+$bmUpdateModeBox = $window.FindName('BmUpdateModeBox')
+$bmGitHubUpdatePanel = $window.FindName('BmGitHubUpdatePanel')
+$bmGhRepoBox = $window.FindName('BmGhRepoBox')
+$bmGhAutoUrlBox = $window.FindName('BmGhAutoUrlBox')
+$bmGenAutoUrlBtn = $window.FindName('BmGenAutoUrlBtn')
+$bmRegexUpdatePanel = $window.FindName('BmRegexUpdatePanel')
+$bmRegexUrlBox = $window.FindName('BmRegexUrlBox')
+$bmRegexPatternBox = $window.FindName('BmRegexPatternBox')
+$bmTestRegexBtn = $window.FindName('BmTestRegexBtn')
+$bmRegexResultText = $window.FindName('BmRegexResultText')
+$bmRegexAutoUrlBox = $window.FindName('BmRegexAutoUrlBox')
+
+$bmJsonPreviewBox = $window.FindName('BmJsonPreviewBox')
+$bmCopyJsonBtn = $window.FindName('BmCopyJsonBtn')
+$bmSaveJsonBtn = $window.FindName('BmSaveJsonBtn')
+$bmTestInstallBtn = $window.FindName('BmTestInstallBtn')
+$bmCommitMsgBox = $window.FindName('BmCommitMsgBox')
+$bmGitPushBtn = $window.FindName('BmGitPushBtn')
+$bmActionLogBox = $window.FindName('BmActionLogBox')
+
+function Set-AppMode {
+    param([ValidateSet('Commands', 'Bucket')][string]$Mode)
+
+    $bc = [System.Windows.Media.BrushConverter]::new()
+    if ($Mode -eq 'Commands') {
+        $commandsSidebarPanel.Visibility = 'Visible'
+        $commandsMainPanel.Visibility = 'Visible'
+        $bucketSidebarPanel.Visibility = 'Collapsed'
+        $bucketMainPanel.Visibility = 'Collapsed'
+
+        $modeCommandsBtn.Background = $bc.ConvertFromString('#2563EB')
+        $modeCommandsBtn.Foreground = $bc.ConvertFromString('#FFFFFF')
+        $modeCommandsBtn.FontWeight = [System.Windows.FontWeights]::SemiBold
+        $modeBucketBtn.Background = [System.Windows.Media.Brushes]::Transparent
+        $modeBucketBtn.Foreground = $bc.ConvertFromString('#94A3B8')
+        $modeBucketBtn.FontWeight = [System.Windows.FontWeights]::Normal
+    }
+    else {
+        $commandsSidebarPanel.Visibility = 'Collapsed'
+        $commandsMainPanel.Visibility = 'Collapsed'
+        $bucketSidebarPanel.Visibility = 'Visible'
+        $bucketMainPanel.Visibility = 'Visible'
+
+        $modeBucketBtn.Background = $bc.ConvertFromString('#2563EB')
+        $modeBucketBtn.Foreground = $bc.ConvertFromString('#FFFFFF')
+        $modeBucketBtn.FontWeight = [System.Windows.FontWeights]::SemiBold
+        $modeCommandsBtn.Background = [System.Windows.Media.Brushes]::Transparent
+        $modeCommandsBtn.Foreground = $bc.ConvertFromString('#94A3B8')
+        $modeCommandsBtn.FontWeight = [System.Windows.FontWeights]::Normal
+        Update-BucketJsonPreview
+    }
+}
+
+$modeCommandsBtn.Add_Click({ Set-AppMode 'Commands' })
+$modeBucketBtn.Add_Click({ Set-AppMode 'Bucket' })
+
+function Append-BucketLog {
+    param([string]$Text)
+    if ($null -eq $Text) { return }
+    $bmActionLogBox.AppendText($Text + [Environment]::NewLine)
+    $bmActionLogBox.ScrollToEnd()
+}
+
+function Normalize-ScoopAppName {
+    param([string]$Name)
+    $n = $Name.Trim().ToLowerInvariant()
+    $n = $n -replace '[^a-z0-9._-]+', '-'
+    $n = $n -replace '-{2,}', '-'
+    return $n.Trim('-')
+}
+
+function ConvertTo-JsonStringLiteral {
+    param([string]$Value)
+    $sb = New-Object System.Text.StringBuilder
+    [void]$sb.Append('"')
+    foreach ($ch in $Value.ToCharArray()) {
+        switch ([int][char]$ch) {
+            34 { [void]$sb.Append('\"') }
+            92 { [void]$sb.Append('\\') }
+            8  { [void]$sb.Append('\b') }
+            12 { [void]$sb.Append('\f') }
+            10 { [void]$sb.Append('\n') }
+            13 { [void]$sb.Append('\r') }
+            9  { [void]$sb.Append('\t') }
+            default {
+                if ([int][char]$ch -lt 32) {
+                    [void]$sb.Append(('\u{0:x4}' -f [int][char]$ch))
+                }
+                else {
+                    [void]$sb.Append($ch)
+                }
+            }
+        }
+    }
+    [void]$sb.Append('"')
+    return $sb.ToString()
+}
+
+function ConvertTo-ScoopJson {
+    param(
+        $Value,
+        [int]$Indent = 0
+    )
+
+    $pad = '    ' * $Indent
+    $childPad = '    ' * ($Indent + 1)
+
+    if ($null -eq $Value) {
+        return 'null'
+    }
+    if ($Value -is [bool]) {
+        return $(if ($Value) { 'true' } else { 'false' })
+    }
+    if ($Value -is [int] -or $Value -is [long] -or $Value -is [double] -or $Value -is [decimal]) {
+        return [string]$Value
+    }
+    if ($Value -is [string]) {
+        return (ConvertTo-JsonStringLiteral $Value)
+    }
+    if ($Value -is [System.Collections.IDictionary]) {
+        if ($Value.Count -eq 0) { return '{}' }
+        $items = New-Object System.Collections.Generic.List[string]
+        foreach ($k in $Value.Keys) {
+            $kLit = ConvertTo-JsonStringLiteral ([string]$k)
+            $vLit = ConvertTo-ScoopJson $Value[$k] ($Indent + 1)
+            $items.Add("$childPad$kLit`: $vLit")
+        }
+        return "{`r`n" + ($items -join ",`r`n") + "`r`n$pad}"
+    }
+    if ($Value -is [System.Collections.IEnumerable]) {
+        $arr = @($Value)
+        if ($arr.Count -eq 0) { return '[]' }
+        $items = New-Object System.Collections.Generic.List[string]
+        foreach ($item in $arr) {
+            $vLit = ConvertTo-ScoopJson $item ($Indent + 1)
+            $items.Add("$childPad$vLit")
+        }
+        return "[`r`n" + ($items -join ",`r`n") + "`r`n$pad]"
+    }
+    return (ConvertTo-JsonStringLiteral ([string]$Value))
+}
+
+function Parse-PipePairs {
+    param(
+        [string]$Text,
+        [switch]$RequireAlias
+    )
+
+    $list = New-Object System.Collections.Generic.List[object]
+    foreach ($rawLine in ($Text -split "\r?\n")) {
+        $line = $rawLine.Trim()
+        if ([string]::IsNullOrWhiteSpace($line)) { continue }
+        if ($line -match '\|') {
+            $parts = $line -split '\|', 2
+            $p0 = $parts[0].Trim()
+            $p1 = $parts[1].Trim()
+            if (-not [string]::IsNullOrWhiteSpace($p0)) {
+                if (-not [string]::IsNullOrWhiteSpace($p1)) {
+                    $list.Add(@($p0, $p1))
+                }
+                elseif (-not $RequireAlias) {
+                    $list.Add($p0)
+                }
+                else {
+                    $list.Add(@($p0, [System.IO.Path]::GetFileNameWithoutExtension($p0)))
+                }
+            }
+        }
+        else {
+            if ($RequireAlias) {
+                $list.Add(@($line, [System.IO.Path]::GetFileNameWithoutExtension($line)))
+            }
+            else {
+                $list.Add($line)
+            }
+        }
+    }
+    return ,$list
+}
+
+function Build-ManifestObject {
+    $obj = [ordered]@{}
+    $ver = $bmVersionBox.Text.Trim()
+    $desc = $bmDescBox.Text.Trim()
+    $homeUrl = $bmHomepageBox.Text.Trim()
+    $lic = $bmLicenseBox.Text.Trim()
+
+    $obj['version'] = if ($ver) { $ver } else { '1.0.0' }
+    if (-not [string]::IsNullOrWhiteSpace($desc)) { $obj['description'] = $desc }
+    if (-not [string]::IsNullOrWhiteSpace($homeUrl)) { $obj['homepage'] = $homeUrl }
+    if (-not [string]::IsNullOrWhiteSpace($lic)) { $obj['license'] = $lic }
+
+    if ($bmArchModeBox.SelectedIndex -eq 1) {
+        $arch = [ordered]@{}
+        $u64 = $bmUrl64Box.Text.Trim()
+        $h64 = $bmHash64Box.Text.Trim().ToLowerInvariant()
+        if (-not [string]::IsNullOrWhiteSpace($u64) -or -not [string]::IsNullOrWhiteSpace($h64)) {
+            $a64 = [ordered]@{}
+            if ($u64) { $a64['url'] = $u64 }
+            if ($h64) { $a64['hash'] = $h64 }
+            $arch['64bit'] = $a64
+        }
+        $u32 = $bmUrl32Box.Text.Trim()
+        $h32 = $bmHash32Box.Text.Trim().ToLowerInvariant()
+        if (-not [string]::IsNullOrWhiteSpace($u32) -or -not [string]::IsNullOrWhiteSpace($h32)) {
+            $a32 = [ordered]@{}
+            if ($u32) { $a32['url'] = $u32 }
+            if ($h32) { $a32['hash'] = $h32 }
+            $arch['32bit'] = $a32
+        }
+        if ($arch.Count -gt 0) { $obj['architecture'] = $arch }
+    }
+    else {
+        $u = $bmUrlBox.Text.Trim()
+        $h = $bmHashBox.Text.Trim().ToLowerInvariant()
+        if ($u) { $obj['url'] = $u }
+        if ($h) { $obj['hash'] = $h }
+    }
+
+    $extDir = $bmExtractDirBox.Text.Trim()
+    if (-not [string]::IsNullOrWhiteSpace($extDir)) {
+        $obj['extract_dir'] = $extDir
+    }
+
+    $bins = Parse-PipePairs $bmBinBox.Text
+    if ($bins.Count -eq 1) {
+        $obj['bin'] = $bins[0]
+    }
+    elseif ($bins.Count -gt 1) {
+        $obj['bin'] = $bins.ToArray()
+    }
+
+    $shortcuts = Parse-PipePairs $bmShortcutsBox.Text -RequireAlias
+    if ($shortcuts.Count -gt 0) {
+        $obj['shortcuts'] = $shortcuts.ToArray()
+    }
+
+    $persists = @($bmPersistBox.Text -split "\r?\n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' })
+    if ($persists.Count -eq 1) {
+        $obj['persist'] = $persists[0]
+    }
+    elseif ($persists.Count -gt 1) {
+        $obj['persist'] = $persists
+    }
+
+    if ($bmUpdateModeBox.SelectedIndex -eq 1) {
+        $ghRepo = $bmGhRepoBox.Text.Trim()
+        if ([string]::IsNullOrWhiteSpace($ghRepo)) {
+            $obj['checkver'] = 'github'
+        }
+        else {
+            $obj['checkver'] = [ordered]@{ github = $ghRepo }
+        }
+        $autoUrl = $bmGhAutoUrlBox.Text.Trim()
+        if (-not [string]::IsNullOrWhiteSpace($autoUrl)) {
+            if ($bmArchModeBox.SelectedIndex -eq 1) {
+                $obj['autoupdate'] = [ordered]@{
+                    architecture = [ordered]@{
+                        '64bit' = [ordered]@{ url = $autoUrl }
+                    }
+                }
+            }
+            else {
+                $obj['autoupdate'] = [ordered]@{ url = $autoUrl }
+            }
+        }
+    }
+    elseif ($bmUpdateModeBox.SelectedIndex -eq 2) {
+        $rUrl = $bmRegexUrlBox.Text.Trim()
+        $rPat = $bmRegexPatternBox.Text.Trim()
+        if (-not [string]::IsNullOrWhiteSpace($rUrl) -or -not [string]::IsNullOrWhiteSpace($rPat)) {
+            $cv = [ordered]@{}
+            if ($rUrl) { $cv['url'] = $rUrl }
+            if ($rPat) { $cv['regex'] = $rPat }
+            $obj['checkver'] = $cv
+        }
+        $autoUrl = $bmRegexAutoUrlBox.Text.Trim()
+        if (-not [string]::IsNullOrWhiteSpace($autoUrl)) {
+            if ($bmArchModeBox.SelectedIndex -eq 1) {
+                $obj['autoupdate'] = [ordered]@{
+                    architecture = [ordered]@{
+                        '64bit' = [ordered]@{ url = $autoUrl }
+                    }
+                }
+            }
+            else {
+                $obj['autoupdate'] = [ordered]@{ url = $autoUrl }
+            }
+        }
+    }
+
+    return $obj
+}
+
+function Update-BucketJsonPreview {
+    if ($script:SuppressBucketPreview) { return }
+    $obj = Build-ManifestObject
+    $bmJsonPreviewBox.Text = ConvertTo-ScoopJson $obj
+}
+
+function Clear-ManifestForm {
+    $script:SuppressBucketPreview = $true
+    $script:CurrentManifestPath = $null
+    $bmEditingFileText.Text = '新建软件清单'
+    $bmAppNameBox.Text = ''
+    $bmVersionBox.Text = '1.0.0'
+    $bmDescBox.Text = ''
+    $bmHomepageBox.Text = ''
+    $bmLicenseBox.Text = 'MIT'
+    $bmArchModeBox.SelectedIndex = 0
+    $bmUrlBox.Text = ''
+    $bmHashBox.Text = ''
+    $bmUrl64Box.Text = ''
+    $bmHash64Box.Text = ''
+    $bmUrl32Box.Text = ''
+    $bmHash32Box.Text = ''
+    $bmExtractDirBox.Text = ''
+    $bmBinBox.Text = ''
+    $bmShortcutsBox.Text = ''
+    $bmPersistBox.Text = ''
+    $bmUpdateModeBox.SelectedIndex = 0
+    $bmGhRepoBox.Text = ''
+    $bmGhAutoUrlBox.Text = ''
+    $bmRegexUrlBox.Text = ''
+    $bmRegexPatternBox.Text = '([\d.]+)'
+    $bmRegexResultText.Text = ''
+    $bmRegexAutoUrlBox.Text = ''
+    $bmCommitMsgBox.Text = ''
+    $bmHashStatusText.Text = '提示：压缩包内若多套一层目录可填于此'
+    foreach ($b in $script:BucketManifestButtons) { $b.Tag = $null }
+    $script:SuppressBucketPreview = $false
+    Update-BucketJsonPreview
+}
+
+function Load-ManifestIntoForm {
+    param([string]$JsonPath)
+
+    if (-not (Test-Path -LiteralPath $JsonPath)) { return }
+    try {
+        $raw = Get-Content -LiteralPath $JsonPath -Raw -Encoding UTF8
+        $m = $raw | ConvertFrom-Json
+    }
+    catch {
+        [void][System.Windows.MessageBox]::Show("解析 JSON 失败：`n$($_.Exception.Message)", '读取失败', 'OK', 'Error')
+        return
+    }
+
+    $script:SuppressBucketPreview = $true
+    $script:CurrentManifestPath = $JsonPath
+    $appName = [System.IO.Path]::GetFileNameWithoutExtension($JsonPath)
+    $bmEditingFileText.Text = "正在编辑：bucket\$appName.json"
+    $bmAppNameBox.Text = $appName
+    $bmVersionBox.Text = if ($m.version) { [string]$m.version } else { '' }
+    $bmDescBox.Text = if ($m.description) { [string]$m.description } else { '' }
+    $bmHomepageBox.Text = if ($m.homepage) { [string]$m.homepage } else { '' }
+    $bmLicenseBox.Text = if ($m.license) {
+        if ($m.license -is [string]) { $m.license } elseif ($m.license.identifier) { [string]$m.license.identifier } else { '' }
+    } else { '' }
+
+    $bmUrlBox.Text = ''; $bmHashBox.Text = ''
+    $bmUrl64Box.Text = ''; $bmHash64Box.Text = ''
+    $bmUrl32Box.Text = ''; $bmHash32Box.Text = ''
+
+    if ($null -ne $m.architecture) {
+        $bmArchModeBox.SelectedIndex = 1
+        if ($m.architecture.'64bit') {
+            $bmUrl64Box.Text = [string](@($m.architecture.'64bit'.url)[0])
+            $bmHash64Box.Text = [string](@($m.architecture.'64bit'.hash)[0])
+        }
+        if ($m.architecture.'32bit') {
+            $bmUrl32Box.Text = [string](@($m.architecture.'32bit'.url)[0])
+            $bmHash32Box.Text = [string](@($m.architecture.'32bit'.hash)[0])
+        }
+    }
+    else {
+        $bmArchModeBox.SelectedIndex = 0
+        $bmUrlBox.Text = if ($m.url) { [string](@($m.url)[0]) } else { '' }
+        $bmHashBox.Text = if ($m.hash) { [string](@($m.hash)[0]) } else { '' }
+    }
+
+    $bmExtractDirBox.Text = if ($m.extract_dir) { [string](@($m.extract_dir)[0]) } else { '' }
+
+    $binLines = New-Object System.Collections.Generic.List[string]
+    if ($null -ne $m.bin) {
+        $binItems = @($m.bin)
+        if ($binItems.Count -gt 0 -and $binItems[0] -is [string] -and $binItems.Count -eq 2 -and $binItems[1] -notmatch '\.(?:exe|bat|cmd|ps1)$') {
+            # could be 2 separate bins or [exe, alias]; treat string array carefully
+        }
+        foreach ($item in $binItems) {
+            if ($item -is [System.Array]) {
+                $arr = @($item)
+                if ($arr.Count -ge 2) { $binLines.Add("$($arr[0]) | $($arr[1])") }
+                elseif ($arr.Count -eq 1) { $binLines.Add([string]$arr[0]) }
+            }
+            else {
+                $binLines.Add([string]$item)
+            }
+        }
+    }
+    $bmBinBox.Text = ($binLines -join [Environment]::NewLine)
+
+    $scLines = New-Object System.Collections.Generic.List[string]
+    if ($null -ne $m.shortcuts) {
+        $scItems = @($m.shortcuts)
+        if ($scItems.Count -gt 0 -and $scItems[0] -is [string]) {
+            $scItems = ,$scItems
+        }
+        foreach ($sc in $scItems) {
+            $arr = @($sc)
+            if ($arr.Count -ge 2) { $scLines.Add("$($arr[0]) | $($arr[1])") }
+        }
+    }
+    $bmShortcutsBox.Text = ($scLines -join [Environment]::NewLine)
+
+    $persistLines = New-Object System.Collections.Generic.List[string]
+    if ($null -ne $m.persist) {
+        foreach ($p in @($m.persist)) {
+            if ($p -is [System.Array]) { $persistLines.Add([string](@($p)[0])) }
+            else { $persistLines.Add([string]$p) }
+        }
+    }
+    $bmPersistBox.Text = ($persistLines -join [Environment]::NewLine)
+
+    $bmGhRepoBox.Text = ''; $bmGhAutoUrlBox.Text = ''
+    $bmRegexUrlBox.Text = ''; $bmRegexPatternBox.Text = '([\d.]+)'; $bmRegexAutoUrlBox.Text = ''
+    if ($null -ne $m.checkver) {
+        if ($m.checkver -eq 'github' -or ($m.checkver.PSObject.Properties['github'])) {
+            $bmUpdateModeBox.SelectedIndex = 1
+            if ($m.checkver.PSObject.Properties['github']) {
+                $bmGhRepoBox.Text = [string]$m.checkver.github
+            }
+            if ($m.autoupdate) {
+                if ($m.autoupdate.url) { $bmGhAutoUrlBox.Text = [string](@($m.autoupdate.url)[0]) }
+                elseif ($m.autoupdate.architecture.'64bit'.url) { $bmGhAutoUrlBox.Text = [string](@($m.autoupdate.architecture.'64bit'.url)[0]) }
+            }
+        }
+        else {
+            $bmUpdateModeBox.SelectedIndex = 2
+            if ($m.checkver.url) { $bmRegexUrlBox.Text = [string]$m.checkver.url }
+            if ($m.checkver.regex) { $bmRegexPatternBox.Text = [string]$m.checkver.regex }
+            if ($m.autoupdate) {
+                if ($m.autoupdate.url) { $bmRegexAutoUrlBox.Text = [string](@($m.autoupdate.url)[0]) }
+                elseif ($m.autoupdate.architecture.'64bit'.url) { $bmRegexAutoUrlBox.Text = [string](@($m.autoupdate.architecture.'64bit'.url)[0]) }
+            }
+        }
+    }
+    else {
+        $bmUpdateModeBox.SelectedIndex = 0
+    }
+
+    $bmCommitMsgBox.Text = "chore: update $appName $($bmVersionBox.Text)"
+
+    foreach ($b in $script:BucketManifestButtons) {
+        $b.Tag = if ($b.DataContext -eq $JsonPath) { 'Selected' } else { $null }
+    }
+
+    $script:SuppressBucketPreview = $false
+    Update-BucketJsonPreview
+}
+
+function Refresh-BucketManifestList {
+    $bucketManifestListPanel.Children.Clear()
+    $script:BucketManifestButtons.Clear()
+
+    if ([string]::IsNullOrWhiteSpace($script:BucketRepoDir) -or -not (Test-Path -LiteralPath $script:BucketRepoDir)) {
+        return
+    }
+
+    $bucketSub = Join-Path $script:BucketRepoDir 'bucket'
+    if (-not (Test-Path -LiteralPath $bucketSub)) {
+        [void][System.IO.Directory]::CreateDirectory($bucketSub)
+    }
+
+    $files = @(Get-ChildItem -LiteralPath $bucketSub -Filter '*.json' -File -ErrorAction SilentlyContinue | Sort-Object Name)
+    if ($files.Count -eq 0) {
+        $emptyTb = [System.Windows.Controls.TextBlock]::new()
+        $emptyTb.Text = '暂无 .json 清单，点击「+ 新建清单」开始制作'
+        $emptyTb.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#64748B')
+        $emptyTb.FontSize = 11.5
+        $emptyTb.TextWrapping = 'Wrap'
+        $emptyTb.Margin = [System.Windows.Thickness]::new(16, 10, 16, 10)
+        [void]$bucketManifestListPanel.Children.Add($emptyTb)
+        return
+    }
+
+    foreach ($f in $files) {
+        $btn = [System.Windows.Controls.Button]::new()
+        $btn.Content = [System.IO.Path]::GetFileNameWithoutExtension($f.Name)
+        $btn.DataContext = $f.FullName
+        $btn.Style = $window.FindResource('SidebarNavButtonStyle')
+        if ($f.FullName -eq $script:CurrentManifestPath) {
+            $btn.Tag = 'Selected'
+        }
+        $btn.Add_Click({
+            param($sender, $e)
+            Load-ManifestIntoForm $sender.DataContext
+        })
+        [void]$bucketManifestListPanel.Children.Add($btn)
+        [void]$script:BucketManifestButtons.Add($btn)
+    }
+}
+
+function Open-BucketRepoFolder {
+    param([string]$FolderPath)
+    if ([string]::IsNullOrWhiteSpace($FolderPath) -or -not (Test-Path -LiteralPath $FolderPath)) { return }
+    $script:BucketRepoDir = $FolderPath
+    $bucketRepoPathText.Text = $FolderPath
+    Refresh-BucketManifestList
+    Append-BucketLog "已打开 Bucket 仓库：$FolderPath"
+}
+
+function Initialize-ScoopBucketRepo {
+    param(
+        [string]$TargetDir,
+        [string]$BucketName,
+        [string]$RemoteUrl
+    )
+
+    $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+    foreach ($sub in @('bucket', 'deprecated', 'scripts', '.github\workflows')) {
+        [void][System.IO.Directory]::CreateDirectory((Join-Path $TargetDir $sub))
+    }
+
+    [System.IO.File]::WriteAllText((Join-Path $TargetDir 'deprecated\.gitkeep'), '', $utf8NoBom)
+    [System.IO.File]::WriteAllText((Join-Path $TargetDir 'scripts\.gitkeep'), '', $utf8NoBom)
+    [System.IO.File]::WriteAllText((Join-Path $TargetDir '.gitignore'), "*.sublime-workspace`n*~`n._*`npage.html`ncheckver-*.html`n", $utf8NoBom)
+
+    $addCmd = if (-not [string]::IsNullOrWhiteSpace($RemoteUrl)) {
+        "scoop bucket add $BucketName $($RemoteUrl -replace '\.git$', '')"
+    } else {
+        "scoop bucket add $BucketName <你的GitHub仓库URL>"
+    }
+
+    $readmeText = @"
+# $BucketName
+
+个人 Scoop 软件源（Bucket），基于官方 [ScoopInstaller/BucketTemplate](https://github.com/ScoopInstaller/BucketTemplate) 骨架生成。
+
+## 添加方法
+
+``````powershell
+$addCmd
+``````
+"@
+    [System.IO.File]::WriteAllText((Join-Path $TargetDir 'README.md'), $readmeText, $utf8NoBom)
+
+    $excavatorYml = @'
+name: Excavator
+
+on:
+  workflow_dispatch:
+  schedule:
+    # run every 4 hours
+    - cron: '20 */4 * * *'
+
+permissions:
+  contents: write
+
+jobs:
+  excavate:
+    name: Excavate
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Excavate
+        uses: ScoopInstaller/GithubActions@v3
+        env:
+          SKIP_UPDATED: 1
+'@
+    [System.IO.File]::WriteAllText((Join-Path $TargetDir '.github\workflows\excavator.yml'), $excavatorYml, $utf8NoBom)
+
+    $ciYml = @'
+name: CI
+
+on:
+  push:
+    branches:
+      - 'main'
+      - 'master'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Bucket
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          path: 'my_bucket'
+      - name: Checkout Scoop
+        uses: actions/checkout@v4
+        with:
+          repository: ScoopInstaller/Scoop
+          path: 'scoop_core'
+      - name: Validate JSON
+        shell: pwsh
+        run: |
+          Get-ChildItem .\my_bucket\bucket\*.json | ForEach-Object {
+            Get-Content $_.FullName -Raw | ConvertFrom-Json | Out-Null
+            Write-Output "OK: $($_.Name)"
+          }
+'@
+    [System.IO.File]::WriteAllText((Join-Path $TargetDir '.github\workflows\ci.yml'), $ciYml, $utf8NoBom)
+
+    if ((Get-Command git -ErrorAction SilentlyContinue) -and -not (Test-Path -LiteralPath (Join-Path $TargetDir '.git'))) {
+        try {
+            $null = & git -C $TargetDir init -b main 2>&1
+            if (-not [string]::IsNullOrWhiteSpace($RemoteUrl)) {
+                $null = & git -C $TargetDir remote add origin $RemoteUrl 2>&1
+            }
+        }
+        catch {
+        }
+    }
+}
+
+function Show-NewBucketDialog {
+    $dlg = [System.Windows.Window]::new()
+    $dlg.Title = '新建 Scoop Bucket 仓库'
+    $dlg.Width = 440
+    $dlg.Height = 250
+    $dlg.WindowStartupLocation = 'CenterOwner'
+    $dlg.Owner = $window
+    $dlg.ResizeMode = 'NoResize'
+    $dlg.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#F8FAFC')
+    $dlg.FontFamily = $window.FontFamily
+
+    $sp = [System.Windows.Controls.StackPanel]::new()
+    $sp.Margin = [System.Windows.Thickness]::new(18)
+
+    $l1 = [System.Windows.Controls.TextBlock]::new()
+    $l1.Text = 'Bucket 名称（例如 my-bucket）'
+    $l1.FontWeight = [System.Windows.FontWeights]::SemiBold
+    $l1.Margin = [System.Windows.Thickness]::new(0, 0, 0, 4)
+    [void]$sp.Children.Add($l1)
+
+    $nameBox = [System.Windows.Controls.TextBox]::new()
+    $nameBox.Text = 'my-scoop-bucket'
+    $nameBox.Padding = [System.Windows.Thickness]::new(8, 6, 8, 6)
+    $nameBox.Margin = [System.Windows.Thickness]::new(0, 0, 0, 12)
+    [void]$sp.Children.Add($nameBox)
+
+    $l2 = [System.Windows.Controls.TextBlock]::new()
+    $l2.Text = 'GitHub 仓库地址（可选，如 https://github.com/你的用户名/仓库名.git）'
+    $l2.FontWeight = [System.Windows.FontWeights]::SemiBold
+    $l2.Margin = [System.Windows.Thickness]::new(0, 0, 0, 4)
+    [void]$sp.Children.Add($l2)
+
+    $urlBox = [System.Windows.Controls.TextBox]::new()
+    $urlBox.Padding = [System.Windows.Thickness]::new(8, 6, 8, 6)
+    $urlBox.Margin = [System.Windows.Thickness]::new(0, 0, 0, 16)
+    [void]$sp.Children.Add($urlBox)
+
+    $btnPanel = [System.Windows.Controls.StackPanel]::new()
+    $btnPanel.Orientation = 'Horizontal'
+    $btnPanel.HorizontalAlignment = 'Right'
+
+    $okBtn = [System.Windows.Controls.Button]::new()
+    $okBtn.Content = '选择文件夹并创建'
+    $okBtn.Padding = [System.Windows.Thickness]::new(14, 7, 14, 7)
+    $okBtn.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#2563EB')
+    $okBtn.Foreground = [System.Windows.Media.Brushes]::White
+    $okBtn.BorderThickness = [System.Windows.Thickness]::new(0)
+    $okBtn.Margin = [System.Windows.Thickness]::new(0, 0, 8, 0)
+    $okBtn.Add_Click({ $dlg.DialogResult = $true; $dlg.Close() })
+
+    $cancelBtn = [System.Windows.Controls.Button]::new()
+    $cancelBtn.Content = '取消'
+    $cancelBtn.Padding = [System.Windows.Thickness]::new(14, 7, 14, 7)
+    $cancelBtn.Add_Click({ $dlg.DialogResult = $false; $dlg.Close() })
+
+    [void]$btnPanel.Children.Add($okBtn)
+    [void]$btnPanel.Children.Add($cancelBtn)
+    [void]$sp.Children.Add($btnPanel)
+    $dlg.Content = $sp
+
+    if ($dlg.ShowDialog() -ne $true) { return }
+
+    $bName = Normalize-ScoopAppName $nameBox.Text
+    if ([string]::IsNullOrWhiteSpace($bName)) { $bName = 'my-scoop-bucket' }
+    $rUrl = $urlBox.Text.Trim()
+
+    $fbd = [System.Windows.Forms.FolderBrowserDialog]::new()
+    $fbd.Description = '请选择用于存放新建 Bucket 仓库的本地文件夹'
+    if ($fbd.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return }
+
+    Initialize-ScoopBucketRepo -TargetDir $fbd.SelectedPath -BucketName $bName -RemoteUrl $rUrl
+    Open-BucketRepoFolder $fbd.SelectedPath
+    Clear-ManifestForm
+    Append-BucketLog "已生成官方骨架结构（含 bucket/、README.md、.github/workflows/）！"
+}
+
+function Compute-LocalFileSha256 {
+    param([string]$FilePath)
+    if (-not (Test-Path -LiteralPath $FilePath)) { return '' }
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $fs = [System.IO.File]::OpenRead($FilePath)
+    try {
+        $hashBytes = $sha.ComputeHash($fs)
+        return ([BitConverter]::ToString($hashBytes) -replace '-', '').ToLowerInvariant()
+    }
+    finally {
+        $fs.Dispose()
+        $sha.Dispose()
+    }
+}
+
+function Apply-HashToTarget {
+    param(
+        [string]$HashValue,
+        [ValidateSet('Universal', '64bit', '32bit')][string]$Target = 'Universal'
+    )
+    if ($Target -eq '64bit') { $bmHash64Box.Text = $HashValue }
+    elseif ($Target -eq '32bit') { $bmHash32Box.Text = $HashValue }
+    else { $bmHashBox.Text = $HashValue }
+}
+
+function Start-DownloadAndHash {
+    param(
+        [string]$Url,
+        [ValidateSet('Universal', '64bit', '32bit')][string]$Target = 'Universal'
+    )
+
+    $u = $Url.Trim()
+    if ([string]::IsNullOrWhiteSpace($u)) {
+        [void][System.Windows.MessageBox]::Show('请先填写下载直链 URL。', '提示', 'OK', 'Information')
+        return
+    }
+    # Strip Scoop #/rename suffix for downloading
+    $cleanUrl = ($u -split '#/')[0]
+    $tmpFile = Join-Path ([System.IO.Path]::GetTempPath()) ("scoop_hash_" + [Guid]::NewGuid().ToString('N'))
+
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    }
+    catch {
+    }
+
+    $wc = [System.Net.WebClient]::new()
+    $wc.Headers.Add('User-Agent', 'ScoopHelper/1.1')
+    $bmHashStatusText.Text = '正在下载并计算 SHA256...'
+    $bmCalcHashBtn.IsEnabled = $false
+    $bmCalcHash64Btn.IsEnabled = $false
+    $bmCalcHash32Btn.IsEnabled = $false
+
+    $wc.Add_DownloadProgressChanged({
+        param($sender, $e)
+        $bmHashStatusText.Text = "正在下载：$($e.ProgressPercentage)% ($($e.BytesReceived) bytes)"
+    })
+
+    $wc.Add_DownloadFileCompleted({
+        param($sender, $e)
+        try {
+            if ($null -ne $e.Error) {
+                $bmHashStatusText.Text = "下载失败：$($e.Error.Message)"
+                Append-BucketLog "下载算哈希失败：$($e.Error.Message)"
+            }
+            else {
+                $h = Compute-LocalFileSha256 $tmpFile
+                Apply-HashToTarget -HashValue $h -Target $Target
+                $bmHashStatusText.Text = "SHA256 计算完成：$($h.Substring(0, 16))..."
+                Append-BucketLog "已自动计算 SHA256 ($Target)：$h"
+            }
+        }
+        finally {
+            $bmCalcHashBtn.IsEnabled = $true
+            $bmCalcHash64Btn.IsEnabled = $true
+            $bmCalcHash32Btn.IsEnabled = $true
+            if (Test-Path -LiteralPath $tmpFile) {
+                Remove-Item -LiteralPath $tmpFile -Force -ErrorAction SilentlyContinue
+            }
+            $sender.Dispose()
+        }
+    })
+
+    $wc.DownloadFileAsync([Uri]$cleanUrl, $tmpFile)
+}
+
+function Save-CurrentManifest {
+    if ([string]::IsNullOrWhiteSpace($script:BucketRepoDir) -or -not (Test-Path -LiteralPath $script:BucketRepoDir)) {
+        [void][System.Windows.MessageBox]::Show('请先在左侧「+ 新建仓库」或「打开仓库」。', '未选择 Bucket', 'OK', 'Warning')
+        return $null
+    }
+
+    $normName = Normalize-ScoopAppName $bmAppNameBox.Text
+    if ([string]::IsNullOrWhiteSpace($normName)) {
+        [void][System.Windows.MessageBox]::Show('请填写「软件名称」。', '缺少参数', 'OK', 'Warning')
+        return $null
+    }
+    if ($bmAppNameBox.Text.Trim() -ne $normName) {
+        $script:SuppressBucketPreview = $true
+        $bmAppNameBox.Text = $normName
+        $script:SuppressBucketPreview = $false
+        Update-BucketJsonPreview
+    }
+
+    $bucketSub = Join-Path $script:BucketRepoDir 'bucket'
+    [void][System.IO.Directory]::CreateDirectory($bucketSub)
+    $outPath = Join-Path $bucketSub "$normName.json"
+    $isNew = -not (Test-Path -LiteralPath $outPath)
+
+    $jsonText = ConvertTo-ScoopJson (Build-ManifestObject)
+    [System.IO.File]::WriteAllText($outPath, ($jsonText + "`n"), [System.Text.UTF8Encoding]::new($false))
+
+    $script:CurrentManifestPath = $outPath
+    $bmEditingFileText.Text = "正在编辑：bucket\$normName.json"
+    if ([string]::IsNullOrWhiteSpace($bmCommitMsgBox.Text)) {
+        $ver = $bmVersionBox.Text.Trim()
+        $bmCommitMsgBox.Text = if ($isNew) { "feat: add $normName $ver" } else { "chore: update $normName $ver" }
+    }
+    Refresh-BucketManifestList
+    Append-BucketLog "已保存：$outPath"
+    return $outPath
+}
+
+function Start-BucketBackgroundCommand {
+    param(
+        [string]$Title,
+        [string]$WorkingDir,
+        [string]$CommandLine
+    )
+
+    if ($script:BucketBusy) {
+        Append-BucketLog '已有任务正在运行，请稍候...'
+        return
+    }
+
+    $script:BucketBusy = $true
+    $bmTestInstallBtn.IsEnabled = $false
+    $bmGitPushBtn.IsEnabled = $false
+    Append-BucketLog "> $Title"
+
+    $tmpLog = Join-Path ([System.IO.Path]::GetTempPath()) ("scoop_bm_" + [Guid]::NewGuid().ToString('N') + ".log")
+    $logLit = ConvertTo-PowerShellSingleQuotedString $tmpLog
+    $dirLit = ConvertTo-PowerShellSingleQuotedString $WorkingDir
+
+$scriptBody = @"
+`$ErrorActionPreference = 'Continue'
+`$ProgressPreference = 'SilentlyContinue'
+try {
+    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+    `$OutputEncoding = [System.Text.Encoding]::UTF8
+}
+catch {
+}
+Set-Location -LiteralPath $dirLit
+try {
+    & {
+        $CommandLine
+    } *>&1 | Out-String -Stream -Width 180 | ForEach-Object {
+        `$l = [regex]::Replace(`$_.TrimEnd("``r", "``n"), '\x1B\[[0-9;?]*[ -/]*[@-~]', '')
+        Add-Content -LiteralPath $logLit -Encoding UTF8 -Value `$l
+    }
+    if (`$null -ne `$LASTEXITCODE) { exit `$LASTEXITCODE }
+    exit 0
+}
+catch {
+    Add-Content -LiteralPath $logLit -Encoding UTF8 -Value `$_.Exception.ToString()
+    exit 1
+}
+"@
+
+    $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($scriptBody))
+    $psi = [System.Diagnostics.ProcessStartInfo]::new()
+    $psi.FileName = 'powershell.exe'
+    $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -EncodedCommand $encoded"
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+
+    $proc = [System.Diagnostics.Process]::new()
+    $proc.StartInfo = $psi
+    [void]$proc.Start()
+
+    $pos = 0L
+    $bmTimer = [System.Windows.Threading.DispatcherTimer]::new()
+    $bmTimer.Interval = [TimeSpan]::FromMilliseconds(250)
+    $bmTimer.Tag = @{ Proc = $proc; Log = $tmpLog; Pos = 0L }
+    $bmTimer.Add_Tick({
+        param($sender, $e)
+        $state = $sender.Tag
+        if (Test-Path -LiteralPath $state.Log) {
+            try {
+                $fs = [System.IO.File]::Open($state.Log, 'Open', 'Read', 'ReadWrite')
+                if ($fs.Length -gt $state.Pos) {
+                    [void]$fs.Seek($state.Pos, 'Begin')
+                    $sr = [System.IO.StreamReader]::new($fs, [System.Text.Encoding]::UTF8, $true, 4096, $true)
+                    $txt = $sr.ReadToEnd()
+                    $state.Pos = $fs.Position
+                    $sr.Dispose()
+                    if (-not [string]::IsNullOrWhiteSpace($txt)) {
+                        Append-BucketLog ($txt.TrimEnd("`r", "`n"))
+                    }
+                }
+                $fs.Dispose()
+            }
+            catch {
+            }
+        }
+
+        if ($state.Proc.HasExited) {
+            $sender.Stop()
+            $code = $state.Proc.ExitCode
+            $state.Proc.Dispose()
+            if (Test-Path -LiteralPath $state.Log) {
+                Remove-Item -LiteralPath $state.Log -Force -ErrorAction SilentlyContinue
+            }
+            Append-BucketLog "完成（退出代码：$code）"
+            $script:BucketBusy = $false
+            $bmTestInstallBtn.IsEnabled = $true
+            $bmGitPushBtn.IsEnabled = $true
+        }
+    })
+    $bmTimer.Start()
+}
+
+# Wire Bucket Studio events
+$newBucketBtn.Add_Click({ Show-NewBucketDialog })
+
+$openBucketBtn.Add_Click({
+    $fbd = [System.Windows.Forms.FolderBrowserDialog]::new()
+    $fbd.Description = '请选择本地已有的 Scoop Bucket 仓库文件夹'
+    if ($fbd.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+        Open-BucketRepoFolder $fbd.SelectedPath
+    }
+})
+
+$newManifestBtn.Add_Click({ Clear-ManifestForm })
+
+$bmArchModeBox.Add_SelectionChanged({
+    if ($bmArchModeBox.SelectedIndex -eq 1) {
+        $bmUniversalPanel.Visibility = 'Collapsed'
+        $bmSplitArchPanel.Visibility = 'Visible'
+    }
+    else {
+        $bmUniversalPanel.Visibility = 'Visible'
+        $bmSplitArchPanel.Visibility = 'Collapsed'
+    }
+    Update-BucketJsonPreview
+})
+
+$bmUpdateModeBox.Add_SelectionChanged({
+    $bmGitHubUpdatePanel.Visibility = if ($bmUpdateModeBox.SelectedIndex -eq 1) { 'Visible' } else { 'Collapsed' }
+    $bmRegexUpdatePanel.Visibility = if ($bmUpdateModeBox.SelectedIndex -eq 2) { 'Visible' } else { 'Collapsed' }
+    Update-BucketJsonPreview
+})
+
+$bmGenAutoUrlBtn.Add_Click({
+    $ver = $bmVersionBox.Text.Trim()
+    $srcUrl = if ($bmArchModeBox.SelectedIndex -eq 1) { $bmUrl64Box.Text.Trim() } else { $bmUrlBox.Text.Trim() }
+    if (-not [string]::IsNullOrWhiteSpace($srcUrl) -and -not [string]::IsNullOrWhiteSpace($ver)) {
+        $bmGhAutoUrlBox.Text = $srcUrl.Replace($ver, '$version')
+    }
+    elseif (-not [string]::IsNullOrWhiteSpace($srcUrl)) {
+        $bmGhAutoUrlBox.Text = $srcUrl
+    }
+})
+
+$bmTestRegexBtn.Add_Click({
+    $u = $bmRegexUrlBox.Text.Trim()
+    $pat = $bmRegexPatternBox.Text.Trim()
+    if ([string]::IsNullOrWhiteSpace($u) -or [string]::IsNullOrWhiteSpace($pat)) {
+        $bmRegexResultText.Text = '请先填写检测网页 URL 和正则表达式。'
+        return
+    }
+    try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
+    $bmRegexResultText.Text = '正在抓取网页测试...'
+    $bmTestRegexBtn.IsEnabled = $false
+
+    $wc = [System.Net.WebClient]::new()
+    $wc.Encoding = [System.Text.Encoding]::UTF8
+    $wc.Headers.Add('User-Agent', 'ScoopHelper/1.1')
+    $wc.Add_DownloadStringCompleted({
+        param($sender, $e)
+        try {
+            if ($null -ne $e.Error) {
+                $bmRegexResultText.Text = "抓取失败：$($e.Error.Message)"
+            }
+            else {
+                $m = [regex]::Match($e.Result, $pat)
+                if ($m.Success) {
+                    $ver = if ($m.Groups.Count -gt 1) { $m.Groups[1].Value } else { $m.Value }
+                    $bmRegexResultText.Text = "匹配成功！提取到版本号：$ver"
+                }
+                else {
+                    $bmRegexResultText.Text = '未匹配到任何内容，请调整正则表达式。'
+                }
+            }
+        }
+        finally {
+            $bmTestRegexBtn.IsEnabled = $true
+            $sender.Dispose()
+        }
+    })
+    $wc.DownloadStringAsync([Uri]$u)
+})
+
+$bmCalcHashBtn.Add_Click({ Start-DownloadAndHash -Url $bmUrlBox.Text -Target 'Universal' })
+$bmCalcHash64Btn.Add_Click({ Start-DownloadAndHash -Url $bmUrl64Box.Text -Target '64bit' })
+$bmCalcHash32Btn.Add_Click({ Start-DownloadAndHash -Url $bmUrl32Box.Text -Target '32bit' })
+
+$bmPickLocalHashBtn.Add_Click({
+    $dlg = [Microsoft.Win32.OpenFileDialog]::new()
+    $dlg.Title = '选择本地安装包计算 SHA256'
+    $dlg.Filter = '安装包 (*.zip;*.7z;*.exe;*.msi)|*.zip;*.7z;*.exe;*.msi|所有文件 (*.*)|*.*'
+    if ($dlg.ShowDialog() -eq $true) {
+        $h = Compute-LocalFileSha256 $dlg.FileName
+        $target = if ($bmArchModeBox.SelectedIndex -eq 1) { '64bit' } else { 'Universal' }
+        Apply-HashToTarget -HashValue $h -Target $target
+        $bmHashStatusText.Text = "已计算 $([System.IO.Path]::GetFileName($dlg.FileName)) 的 SHA256"
+        Append-BucketLog "本地文件 SHA256 ($target)：$h"
+    }
+})
+
+$bmHashDropCard.Add_DragOver({
+    param($sender, $e)
+    if ($e.Data.GetDataPresent([System.Windows.DataFormats]::FileDrop)) {
+        $e.Effects = [System.Windows.DragDropEffects]::Copy
+    }
+    else {
+        $e.Effects = [System.Windows.DragDropEffects]::None
+    }
+    $e.Handled = $true
+})
+
+$bmHashDropCard.Add_Drop({
+    param($sender, $e)
+    if ($e.Data.GetDataPresent([System.Windows.DataFormats]::FileDrop)) {
+        $files = $e.Data.GetData([System.Windows.DataFormats]::FileDrop)
+        if ($files -and $files.Count -gt 0 -and (Test-Path -LiteralPath $files[0] -PathType Leaf)) {
+            $h = Compute-LocalFileSha256 $files[0]
+            $target = if ($bmArchModeBox.SelectedIndex -eq 1) { '64bit' } else { 'Universal' }
+            Apply-HashToTarget -HashValue $h -Target $target
+            $bmHashStatusText.Text = "已拖入计算 $([System.IO.Path]::GetFileName($files[0])) 的 SHA256"
+            Append-BucketLog "拖入文件 SHA256 ($target)：$h"
+        }
+    }
+})
+
+foreach ($tb in @($bmAppNameBox, $bmVersionBox, $bmDescBox, $bmHomepageBox, $bmUrlBox, $bmHashBox, $bmUrl64Box, $bmHash64Box, $bmUrl32Box, $bmHash32Box, $bmExtractDirBox, $bmBinBox, $bmShortcutsBox, $bmPersistBox, $bmGhRepoBox, $bmGhAutoUrlBox, $bmRegexUrlBox, $bmRegexPatternBox, $bmRegexAutoUrlBox)) {
+    $tb.Add_TextChanged({ Update-BucketJsonPreview })
+}
+$bmLicenseBox.Add_SelectionChanged({ Update-BucketJsonPreview })
+$bmLicenseBox.AddHandler([System.Windows.Controls.Primitives.TextBoxBase]::TextChangedEvent, [System.Windows.RoutedEventHandler]{ Update-BucketJsonPreview })
+
+$bmCopyJsonBtn.Add_Click({
+    Update-BucketJsonPreview
+    if (-not [string]::IsNullOrWhiteSpace($bmJsonPreviewBox.Text)) {
+        [System.Windows.Clipboard]::SetText($bmJsonPreviewBox.Text)
+        Append-BucketLog '已复制 JSON 到剪贴板。'
+    }
+})
+
+$bmSaveJsonBtn.Add_Click({
+    [void](Save-CurrentManifest)
+})
+
+$bmTestInstallBtn.Add_Click({
+    $savedPath = Save-CurrentManifest
+    if ([string]::IsNullOrWhiteSpace($savedPath)) { return }
+    $lit = ConvertTo-PowerShellSingleQuotedString $savedPath
+    Start-BucketBackgroundCommand -Title "scoop install $savedPath" -WorkingDir $script:BucketRepoDir -CommandLine "scoop install $lit"
+})
+
+$bmGitPushBtn.Add_Click({
+    if ([string]::IsNullOrWhiteSpace($script:BucketRepoDir) -or -not (Test-Path -LiteralPath $script:BucketRepoDir)) {
+        [void][System.Windows.MessageBox]::Show('请先打开或新建一个 Bucket 仓库。', '未选择 Bucket', 'OK', 'Warning')
+        return
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $script:BucketRepoDir '.git'))) {
+        [void][System.Windows.MessageBox]::Show('该目录尚未初始化 Git 仓库，或未关联远程地址。', '无法推送', 'OK', 'Warning')
+        return
+    }
+    $msg = $bmCommitMsgBox.Text.Trim()
+    if ([string]::IsNullOrWhiteSpace($msg)) {
+        $msg = 'chore: update bucket manifests'
+    }
+    $msgLit = ConvertTo-PowerShellSingleQuotedString $msg
+    Start-BucketBackgroundCommand -Title "git add . && git commit && git push" -WorkingDir $script:BucketRepoDir -CommandLine "`$env:GIT_TERMINAL_PROMPT='0'; git add .; git commit -m $msgLit; git push"
+})
+
 $window.Add_Loaded({
     Build-SidebarNav
     Update-InputHints
     Select-Command $script:Commands[0]
+    Update-BucketJsonPreview
 })
 
 $window.Add_Closing({

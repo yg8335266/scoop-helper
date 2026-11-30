@@ -20,7 +20,12 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\ScoopHelper.ps1
 
 ## 主要特性
 
-- **现代化桌面界面**：基于 WPF 构建，支持 Windows 11 原生圆角窗口、一体化标题栏、分组侧边栏与关键词实时筛选。
+- **现代化桌面界面**：基于 WPF 构建，支持 Windows 11 原生圆角窗口、一体化标题栏、**「日常命令 | Bucket 制作」双模式切换**。
+- **可视化 Bucket 制作器**：
+  - **仓库初始化向导**：一键生成符合官方 `ScoopInstaller/BucketTemplate` 规范的 Bucket 骨架（含 `.github/workflows` 自动更新 Action），或打开现有本地仓库编辑 `bucket/*.json`。
+  - **填表式 Manifest 编辑器**：实时生成 4 空格缩进的标准 JSON，支持通用/64位/32位架构、拖拽本地文件或远程下载自动算 SHA256、`bin`/`shortcuts`/`persist` 配置。
+  - **自动更新规则生成器**：支持 GitHub Releases 一键模板与通用网页正则「测试抓取」。
+  - **本地试装与一键发布**：支持直接执行 `scoop install` 本地试装，以及内置 Git 一键提交推送。
 - **彩色语义终端输出**：自动合并对齐 Scoop 表格输出，并对命令行、表头、成功、警告、错误进行语义高亮显示。
 - **智能参数解析**：
   - 添加 Bucket 支持官方源（仅填名称）及第三方源（填写「仓库地址」），也支持直接粘贴完整命令（例如 `scoop bucket add winshun https://github.com/LingCore/WinShun`）。
