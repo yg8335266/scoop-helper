@@ -39,6 +39,7 @@ $script:CurrentLogPath = $null
 $script:CurrentLogPosition = 0
 $script:OutputTimer = $null
 $script:SelectedCommand = $null
+$script:PendingShortcutApps = @()
 $script:NavButtons = New-Object System.Collections.Generic.List[System.Windows.Controls.Button]
 
 $script:Commands = @(
@@ -90,6 +91,16 @@ $script:Commands = @(
         Command = 'scoop home {app}'
         Description = '在默认浏览器中打开软件官方主页。'
         Required = @('app')
+        Confirm = $false
+    },
+    [pscustomobject]@{
+        Category = '软件管理'
+        Name = '创建桌面快捷方式'
+        Command = '创建桌面快捷方式: {app}'
+        Description = '为已安装的软件自动查找主程序并在桌面创建快捷方式（多个用空格分隔）。'
+        Required = @('app')
+        MultiApp = $true
+        LocalAction = 'CreateShortcut'
         Confirm = $false
     },
     [pscustomobject]@{
@@ -827,6 +838,15 @@ function Read-NewLogText {
                                 <TextBlock x:Name="RepoHint" Text="可选：第三方 bucket 的 Git 仓库 URL（官方 bucket 留空即可）" Foreground="#94A3B8" FontSize="12" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0,0,0"/>
                             </Grid>
                         </Grid>
+
+                        <!-- Desktop Shortcut Option (for Install) -->
+                        <Grid x:Name="DesktopShortcutRow" Margin="0,2,0,4" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="96"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <CheckBox x:Name="DesktopShortcutCheckBox" Grid.Column="1" Content="安装成功后自动创建桌面快捷方式" IsChecked="True" Foreground="#334155" FontSize="12.5" VerticalAlignment="Center" Cursor="Hand"/>
+                        </Grid>
                     </StackPanel>
 
                     <!-- Preview Pill -->
@@ -881,10 +901,11 @@ function Read-NewLogText {
                     <!-- Terminal Text -->
                     <RichTextBox x:Name="OutputTextBox"
                                  Grid.Row="1"
+                                 Margin="0,0,4,4"
                                  Background="Transparent"
                                  Foreground="#E2E8F0"
                                  BorderThickness="0"
-                                 Padding="14,10"
+                                 Padding="14,10,10,6"
                                  FontFamily="Consolas"
                                  FontSize="12.5"
                                  IsReadOnly="True"
@@ -893,6 +914,49 @@ function Read-NewLogText {
                                  HorizontalScrollBarVisibility="Auto">
                         <RichTextBox.Resources>
                             <Style TargetType="ScrollBar" BasedOn="{StaticResource DarkScrollBarStyle}"/>
+                            <Style TargetType="ScrollViewer">
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ScrollViewer">
+                                            <Grid Background="{TemplateBinding Background}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="*"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                </Grid.RowDefinitions>
+                                                <ScrollContentPresenter x:Name="PART_ScrollContentPresenter"
+                                                                        Grid.Column="0" Grid.Row="0"
+                                                                        CanContentScroll="{TemplateBinding CanContentScroll}"
+                                                                        ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                                        Content="{TemplateBinding Content}"
+                                                                        Margin="{TemplateBinding Padding}"/>
+                                                <ScrollBar x:Name="PART_VerticalScrollBar"
+                                                           Grid.Column="1" Grid.Row="0"
+                                                           AutomationProperties.AutomationId="VerticalScrollBar"
+                                                           Cursor="Arrow"
+                                                           Maximum="{TemplateBinding ScrollableHeight}"
+                                                           Minimum="0"
+                                                           Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                                           ViewportSize="{TemplateBinding ViewportHeight}"
+                                                           Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
+                                                <ScrollBar x:Name="PART_HorizontalScrollBar"
+                                                           Grid.Column="0" Grid.Row="1"
+                                                           AutomationProperties.AutomationId="HorizontalScrollBar"
+                                                           Cursor="Arrow"
+                                                           Orientation="Horizontal"
+                                                           Maximum="{TemplateBinding ScrollableWidth}"
+                                                           Minimum="0"
+                                                           Value="{Binding HorizontalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                                           ViewportSize="{TemplateBinding ViewportWidth}"
+                                                           Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}"/>
+                                            </Grid>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
                             <Style TargetType="Paragraph">
                                 <Setter Property="Margin" Value="0,1,0,1"/>
                                 <Setter Property="LineHeight" Value="18"/>
@@ -1052,6 +1116,8 @@ $appRow = $window.FindName('AppRow')
 $queryRow = $window.FindName('QueryRow')
 $bucketRow = $window.FindName('BucketRow')
 $repoRow = $window.FindName('RepoRow')
+$desktopShortcutRow = $window.FindName('DesktopShortcutRow')
+$desktopShortcutCheckBox = $window.FindName('DesktopShortcutCheckBox')
 
 $appTextBox = $window.FindName('AppTextBox')
 $appHint = $window.FindName('AppHint')
@@ -1116,6 +1182,7 @@ function Select-Command {
     $queryRow.Visibility = if ($allFields -contains 'query') { 'Visible' } else { 'Collapsed' }
     $bucketRow.Visibility = if ($allFields -contains 'bucket') { 'Visible' } else { 'Collapsed' }
     $repoRow.Visibility = if ($allFields -contains 'repo') { 'Visible' } else { 'Collapsed' }
+    $desktopShortcutRow.Visibility = if ($CommandInfo.Name -eq '安装软件') { 'Visible' } else { 'Collapsed' }
     $paramsPanel.Visibility = if ($allFields.Count -gt 0) { 'Visible' } else { 'Collapsed' }
 
     foreach ($btn in $script:NavButtons) {
@@ -1238,10 +1305,10 @@ function Append-Output {
         elseif ($line -match '^\s*(?:ERROR|FATAL)\b' -or $line -match 'Exception:') {
             $run.Foreground = $script:OutBrushes.Error
         }
-        elseif ($line -match '^\s*WARN(?:ING)?\b' -or $line -eq '[已手动停止执行]') {
+        elseif ($line -match '^\s*WARN(?:ING)?\b' -or $line -eq '[已手动停止执行]' -or $line -match '^(?:未找到|跳过快捷方式)') {
             $run.Foreground = $script:OutBrushes.Warn
         }
-        elseif ($line -match '^\s*(?:OK\.?|Done\.?)\s*$' -or $line -match '(?i)was installed successfully|successfully\b') {
+        elseif ($line -match '^\s*(?:OK\.?|Done\.?)\s*$' -or $line -match '(?i)was installed successfully|successfully\b' -or $line -match '^已创建桌面快捷方式：') {
             $run.Foreground = $script:OutBrushes.Success
         }
         elseif ($line -match '^\s*-{3,}(?:\s+-{2,})*\s*$') {
@@ -1286,6 +1353,169 @@ function Set-RunningState {
     }
 }
 
+function Resolve-ScoopAppsDir {
+    if (-not [string]::IsNullOrWhiteSpace($env:SCOOP)) {
+        $p = Join-Path $env:SCOOP 'apps'
+        if (Test-Path -LiteralPath $p) {
+            return $p
+        }
+    }
+
+    $scoopCmd = Get-Command scoop -ErrorAction SilentlyContinue
+    if ($null -ne $scoopCmd -and -not [string]::IsNullOrWhiteSpace($scoopCmd.Source)) {
+        $p = Join-Path (Split-Path (Split-Path $scoopCmd.Source)) 'apps'
+        if (Test-Path -LiteralPath $p) {
+            return $p
+        }
+    }
+
+    return (Join-Path $env:USERPROFILE 'scoop\apps')
+}
+
+function Get-AppManifest {
+    param([string]$CurrentDir)
+
+    foreach ($name in @('scoop-manifest.json', 'manifest.json')) {
+        $path = Join-Path $CurrentDir $name
+        if (Test-Path -LiteralPath $path) {
+            try {
+                return (Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json)
+            }
+            catch {
+            }
+        }
+    }
+    return $null
+}
+
+function Add-DesktopShortcut {
+    param(
+        [string]$ShortcutName,
+        [string]$TargetPath,
+        [string]$Arguments = '',
+        [string]$IconLocation = ''
+    )
+
+    $desktop = [Environment]::GetFolderPath('Desktop')
+    $safeName = ($ShortcutName -replace '[\\/:*?"<>|]', '_').Trim()
+    if ([string]::IsNullOrWhiteSpace($safeName)) {
+        $safeName = [System.IO.Path]::GetFileNameWithoutExtension($TargetPath)
+    }
+
+    $lnkPath = Join-Path $desktop "$safeName.lnk"
+    $ws = New-Object -ComObject WScript.Shell
+    try {
+        $sc = $ws.CreateShortcut($lnkPath)
+        $sc.TargetPath = $TargetPath
+        $sc.WorkingDirectory = Split-Path -Parent $TargetPath
+        if (-not [string]::IsNullOrWhiteSpace($Arguments)) {
+            $sc.Arguments = $Arguments
+        }
+        if (-not [string]::IsNullOrWhiteSpace($IconLocation)) {
+            $sc.IconLocation = $IconLocation
+        }
+        else {
+            $sc.IconLocation = "$TargetPath,0"
+        }
+        $sc.Save()
+    }
+    finally {
+        [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($ws)
+    }
+
+    return $lnkPath
+}
+
+function New-ScoopDesktopShortcuts {
+    param([string[]]$AppSpecs)
+
+    $results = New-Object System.Collections.Generic.List[string]
+    $appsDir = Resolve-ScoopAppsDir
+
+    foreach ($rawSpec in @($AppSpecs)) {
+        if ([string]::IsNullOrWhiteSpace($rawSpec)) { continue }
+        $appName = $rawSpec.Trim()
+        if ($appName -match '/') {
+            $appName = ($appName -split '/')[-1]
+        }
+        if ($appName -match '@') {
+            $appName = ($appName -split '@')[0]
+        }
+
+        $currentDir = Join-Path $appsDir "$appName\current"
+        if (-not (Test-Path -LiteralPath $currentDir)) {
+            $results.Add("未找到已安装目录：$appName ($currentDir)")
+            continue
+        }
+
+        $createdForApp = $false
+        $manifest = Get-AppManifest $currentDir
+
+        # 1. Prefer manifest.shortcuts
+        if ($null -ne $manifest -and $null -ne $manifest.shortcuts) {
+            $shortcutEntries = @($manifest.shortcuts)
+            if ($shortcutEntries.Count -gt 0 -and $shortcutEntries[0] -is [string]) {
+                $shortcutEntries = ,$shortcutEntries
+            }
+
+            foreach ($entry in $shortcutEntries) {
+                $arr = @($entry)
+                if ($arr.Count -lt 2) { continue }
+                $relTarget = [string]$arr[0]
+                $scName = [string]$arr[1]
+                $scArgs = if ($arr.Count -ge 3) { [string]$arr[2] } else { '' }
+                $scIcon = if ($arr.Count -ge 4 -and -not [string]::IsNullOrWhiteSpace([string]$arr[3])) {
+                    Join-Path $currentDir ([string]$arr[3])
+                } else { '' }
+
+                $targetFull = Join-Path $currentDir $relTarget
+                if (Test-Path -LiteralPath $targetFull) {
+                    $lnk = Add-DesktopShortcut -ShortcutName $scName -TargetPath $targetFull -Arguments $scArgs -IconLocation $scIcon
+                    $results.Add("已创建桌面快捷方式：$lnk -> $targetFull")
+                    $createdForApp = $true
+                }
+            }
+        }
+
+        # 2. Fallback to manifest.bin (.exe)
+        if (-not $createdForApp -and $null -ne $manifest -and $null -ne $manifest.bin) {
+            foreach ($b in @($manifest.bin)) {
+                $binRel = if ($b -is [System.Array]) { [string]$b[0] } else { [string]$b }
+                if ($binRel -match '\.exe$' -and $binRel -notmatch '(?i)(?:unins|uninstall|update|updater|crash|elevate)') {
+                    $targetFull = Join-Path $currentDir $binRel
+                    if (Test-Path -LiteralPath $targetFull) {
+                        $lnk = Add-DesktopShortcut -ShortcutName $appName -TargetPath $targetFull
+                        $results.Add("已创建桌面快捷方式：$lnk -> $targetFull")
+                        $createdForApp = $true
+                        break
+                    }
+                }
+            }
+        }
+
+        # 3. Fallback to scanning top-level .exe in currentDir
+        if (-not $createdForApp) {
+            $exes = @(Get-ChildItem -LiteralPath $currentDir -Filter '*.exe' -File -ErrorAction SilentlyContinue |
+                Where-Object { $_.BaseName -notmatch '(?i)^(?:unins|uninstall|update|updater|crash|elevate|helper)' })
+            if ($exes.Count -gt 0) {
+                $preferred = $exes | Where-Object { $_.BaseName -ieq $appName } | Select-Object -First 1
+                if ($null -eq $preferred) {
+                    $preferred = $exes[0]
+                }
+                $lnk = Add-DesktopShortcut -ShortcutName $preferred.BaseName -TargetPath $preferred.FullName
+                $results.Add("已创建桌面快捷方式：$lnk -> $($preferred.FullName)")
+                $createdForApp = $true
+            }
+        }
+
+        if (-not $createdForApp) {
+            $results.Add("未找到可创建桌面快捷方式的主程序：$appName")
+        }
+    }
+
+    return $results.ToArray()
+}
+
 function Flush-CommandOutput {
     $newText = Read-NewLogText
     if (-not [string]::IsNullOrEmpty($newText)) {
@@ -1302,6 +1532,17 @@ function Flush-CommandOutput {
         if (-not [string]::IsNullOrEmpty($tailText)) {
             Append-Output ($tailText.TrimEnd("`r", "`n"))
         }
+
+        if ($exitCode -eq 0 -and $script:PendingShortcutApps.Count -gt 0) {
+            Append-Output ''
+            foreach ($msg in (New-ScoopDesktopShortcuts $script:PendingShortcutApps)) {
+                Append-Output $msg
+                if (-not [string]::IsNullOrWhiteSpace($script:CurrentLogPath)) {
+                    Add-Content -LiteralPath $script:CurrentLogPath -Encoding UTF8 -Value $msg
+                }
+            }
+        }
+        $script:PendingShortcutApps = @()
 
         Append-Output ''
         Append-Output "退出代码：$exitCode"
@@ -1510,9 +1751,30 @@ $runButton.Add_Click({
 
     Update-Preview
     $commandText = $previewTextBox.Text
+
+    if ($script:SelectedCommand.PSObject.Properties['LocalAction'] -and $script:SelectedCommand.LocalAction -eq 'CreateShortcut') {
+        Clear-Output
+        Append-Output "> $commandText"
+        Append-Output ''
+        $apps = @(Split-TokenList $normalized['app'])
+        foreach ($msg in (New-ScoopDesktopShortcuts $apps)) {
+            Append-Output $msg
+        }
+        Set-RunningState $false '执行完成'
+        return
+    }
+
+    if ($script:SelectedCommand.Name -eq '安装软件' -and $desktopShortcutCheckBox.IsChecked) {
+        $script:PendingShortcutApps = @(Split-TokenList $normalized['app'])
+    }
+    else {
+        $script:PendingShortcutApps = @()
+    }
+
     if ($script:SelectedCommand.Confirm) {
         $result = [System.Windows.MessageBox]::Show("确认执行以下命令？`n`n$commandText", '确认操作', 'YesNo', 'Warning')
         if ($result -ne 'Yes') {
+            $script:PendingShortcutApps = @()
             return
         }
     }
