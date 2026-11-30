@@ -219,6 +219,23 @@ $script:Commands = @(
         Required = @('app')
         MultiApp = $true
         Confirm = $false
+    },
+    [pscustomobject]@{
+        Category = '备份与迁移'
+        Name = '导出软件清单'
+        Command = 'scoop export -c'
+        Description = '将当前已安装的软件、Bucket（以及可选 Scoop 配置）导出为 scoopfile.json，方便在新电脑一键恢复。'
+        Required = @()
+        LocalAction = 'ExportScoopfile'
+        Confirm = $false
+    },
+    [pscustomobject]@{
+        Category = '备份与迁移'
+        Name = '导入软件清单'
+        Command = 'scoop import {file}'
+        Description = '从导出的 scoopfile.json 本地文件或远程 URL 一键还原所有 Bucket 与软件。'
+        Required = @('file')
+        Confirm = $false
     }
 )
 
@@ -295,12 +312,19 @@ function Get-NormalizedValues {
     $query = if ($RawValues.ContainsKey('query')) { [string]$RawValues['query'] } else { '' }
     $bucket = if ($RawValues.ContainsKey('bucket')) { [string]$RawValues['bucket'] } else { '' }
     $repo = if ($RawValues.ContainsKey('repo')) { [string]$RawValues['repo'] } else { '' }
+    $file = if ($RawValues.ContainsKey('file')) { [string]$RawValues['file'] } else { '' }
 
     if ($CommandInfo.Required -contains 'app') {
         $app = Strip-MatchingCommandPrefix $app $CommandInfo.Command
     }
     if ($CommandInfo.Required -contains 'query') {
         $query = Strip-MatchingCommandPrefix $query $CommandInfo.Command
+    }
+    if ($CommandInfo.Required -contains 'file') {
+        $file = Strip-MatchingCommandPrefix $file $CommandInfo.Command
+        if ($file -match '^"(.*)"$' -or $file -match "^'(.*)'$") {
+            $file = $Matches[1].Trim()
+        }
     }
     if ($CommandInfo.Required -contains 'bucket') {
         $bucket = Strip-MatchingCommandPrefix $bucket $CommandInfo.Command
@@ -320,6 +344,7 @@ function Get-NormalizedValues {
         query = $query
         bucket = $bucket
         repo = $repo
+        file = $file
     }
 }
 
@@ -332,7 +357,7 @@ function New-CommandText {
     $normalized = Get-NormalizedValues $CommandInfo $Values
     $text = $CommandInfo.Command
 
-    foreach ($key in @('app', 'query', 'bucket', 'repo')) {
+    foreach ($key in @('app', 'query', 'bucket', 'repo', 'file')) {
         $replacement = ''
         $val = $normalized[$key]
         if (-not [string]::IsNullOrWhiteSpace($val)) {
@@ -839,6 +864,30 @@ function Read-NewLogText {
                             </Grid>
                         </Grid>
 
+                        <!-- File / URL Field (for Import) -->
+                        <Grid x:Name="FileRow" Margin="0,0,0,8" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="96"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="清单路径" Foreground="#334155" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <Grid Grid.Column="1">
+                                <TextBox x:Name="FileTextBox" Style="{StaticResource ModernInputStyle}"/>
+                                <TextBlock x:Name="FileHint" Text="选择本地 scoopfile.json 或粘贴远程 URL" Foreground="#94A3B8" FontSize="12" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                            </Grid>
+                            <Button x:Name="BrowseFileButton" Grid.Column="2" Content="浏览..." Style="{StaticResource SecondaryButtonStyle}" Padding="12,7" Margin="8,0,0,0"/>
+                        </Grid>
+
+                        <!-- Export Config Option -->
+                        <Grid x:Name="ExportConfigRow" Margin="0,2,0,4" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="96"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <CheckBox x:Name="ExportConfigCheckBox" Grid.Column="1" Content="同时导出 Scoop 配置 (-c)" IsChecked="True" Foreground="#334155" FontSize="12.5" VerticalAlignment="Center" Cursor="Hand"/>
+                        </Grid>
+
                         <!-- Desktop Shortcut Option (for Install) -->
                         <Grid x:Name="DesktopShortcutRow" Margin="0,2,0,4" Visibility="Collapsed">
                             <Grid.ColumnDefinitions>
@@ -1116,6 +1165,9 @@ $appRow = $window.FindName('AppRow')
 $queryRow = $window.FindName('QueryRow')
 $bucketRow = $window.FindName('BucketRow')
 $repoRow = $window.FindName('RepoRow')
+$fileRow = $window.FindName('FileRow')
+$exportConfigRow = $window.FindName('ExportConfigRow')
+$exportConfigCheckBox = $window.FindName('ExportConfigCheckBox')
 $desktopShortcutRow = $window.FindName('DesktopShortcutRow')
 $desktopShortcutCheckBox = $window.FindName('DesktopShortcutCheckBox')
 
@@ -1127,6 +1179,9 @@ $bucketTextBox = $window.FindName('BucketTextBox')
 $bucketHint = $window.FindName('BucketHint')
 $repoTextBox = $window.FindName('RepoTextBox')
 $repoHint = $window.FindName('RepoHint')
+$fileTextBox = $window.FindName('FileTextBox')
+$fileHint = $window.FindName('FileHint')
+$browseFileButton = $window.FindName('BrowseFileButton')
 
 $previewTextBox = $window.FindName('PreviewTextBox')
 $copyButton = $window.FindName('CopyButton')
@@ -1147,6 +1202,7 @@ function Update-InputHints {
     $queryHint.Visibility = if ([string]::IsNullOrEmpty($queryTextBox.Text)) { 'Visible' } else { 'Collapsed' }
     $bucketHint.Visibility = if ([string]::IsNullOrEmpty($bucketTextBox.Text)) { 'Visible' } else { 'Collapsed' }
     $repoHint.Visibility = if ([string]::IsNullOrEmpty($repoTextBox.Text)) { 'Visible' } else { 'Collapsed' }
+    $fileHint.Visibility = if ([string]::IsNullOrEmpty($fileTextBox.Text)) { 'Visible' } else { 'Collapsed' }
     $sidebarFilterHint.Visibility = if ([string]::IsNullOrEmpty($sidebarFilterBox.Text)) { 'Visible' } else { 'Collapsed' }
 }
 
@@ -1156,11 +1212,17 @@ function Update-Preview {
         return
     }
 
+    if ($script:SelectedCommand.PSObject.Properties['LocalAction'] -and $script:SelectedCommand.LocalAction -eq 'ExportScoopfile') {
+        $previewTextBox.Text = if ($exportConfigCheckBox.IsChecked) { 'scoop export -c > scoopfile.json' } else { 'scoop export > scoopfile.json' }
+        return
+    }
+
     $values = @{
         app = $appTextBox.Text.Trim()
         query = $queryTextBox.Text.Trim()
         bucket = $bucketTextBox.Text.Trim()
         repo = $repoTextBox.Text.Trim()
+        file = $fileTextBox.Text.Trim()
     }
     $previewTextBox.Text = New-CommandText $script:SelectedCommand $values
 }
@@ -1178,12 +1240,17 @@ function Select-Command {
     $optional = if ($CommandInfo.PSObject.Properties['Optional']) { @($CommandInfo.Optional) } else { @() }
     $allFields = $required + $optional
 
+    $isInstall = ($CommandInfo.Name -eq '安装软件')
+    $isExport = ($CommandInfo.PSObject.Properties['LocalAction'] -and $CommandInfo.LocalAction -eq 'ExportScoopfile')
+
     $appRow.Visibility = if ($allFields -contains 'app') { 'Visible' } else { 'Collapsed' }
     $queryRow.Visibility = if ($allFields -contains 'query') { 'Visible' } else { 'Collapsed' }
     $bucketRow.Visibility = if ($allFields -contains 'bucket') { 'Visible' } else { 'Collapsed' }
     $repoRow.Visibility = if ($allFields -contains 'repo') { 'Visible' } else { 'Collapsed' }
-    $desktopShortcutRow.Visibility = if ($CommandInfo.Name -eq '安装软件') { 'Visible' } else { 'Collapsed' }
-    $paramsPanel.Visibility = if ($allFields.Count -gt 0) { 'Visible' } else { 'Collapsed' }
+    $fileRow.Visibility = if ($allFields -contains 'file') { 'Visible' } else { 'Collapsed' }
+    $exportConfigRow.Visibility = if ($isExport) { 'Visible' } else { 'Collapsed' }
+    $desktopShortcutRow.Visibility = if ($isInstall) { 'Visible' } else { 'Collapsed' }
+    $paramsPanel.Visibility = if ($allFields.Count -gt 0 -or $isInstall -or $isExport) { 'Visible' } else { 'Collapsed' }
 
     foreach ($btn in $script:NavButtons) {
         $btn.Tag = if ($btn.DataContext -eq $CommandInfo) { 'Selected' } else { $null }
@@ -1194,6 +1261,7 @@ function Select-Command {
     if ($appRow.Visibility -eq 'Visible') { [void]$appTextBox.Focus() }
     elseif ($queryRow.Visibility -eq 'Visible') { [void]$queryTextBox.Focus() }
     elseif ($bucketRow.Visibility -eq 'Visible') { [void]$bucketTextBox.Focus() }
+    elseif ($fileRow.Visibility -eq 'Visible') { [void]$fileTextBox.Focus() }
 }
 
 function Build-SidebarNav {
@@ -1308,7 +1376,7 @@ function Append-Output {
         elseif ($line -match '^\s*WARN(?:ING)?\b' -or $line -eq '[已手动停止执行]' -or $line -match '^(?:未找到|跳过快捷方式)') {
             $run.Foreground = $script:OutBrushes.Warn
         }
-        elseif ($line -match '^\s*(?:OK\.?|Done\.?)\s*$' -or $line -match '(?i)was installed successfully|successfully\b' -or $line -match '^已创建桌面快捷方式：') {
+        elseif ($line -match '^\s*(?:OK\.?|Done\.?)\s*$' -or $line -match '(?i)was installed successfully|successfully\b' -or $line -match '^(?:已创建桌面快捷方式：|已导出软件清单：)') {
             $run.Foreground = $script:OutBrushes.Success
         }
         elseif ($line -match '^\s*-{3,}(?:\s+-{2,})*\s*$') {
@@ -1684,6 +1752,19 @@ $appTextBox.Add_TextChanged({ Update-InputHints; Update-Preview })
 $queryTextBox.Add_TextChanged({ Update-InputHints; Update-Preview })
 $bucketTextBox.Add_TextChanged({ Update-InputHints; Update-Preview })
 $repoTextBox.Add_TextChanged({ Update-InputHints; Update-Preview })
+$fileTextBox.Add_TextChanged({ Update-InputHints; Update-Preview })
+$exportConfigCheckBox.Add_Checked({ Update-Preview })
+$exportConfigCheckBox.Add_Unchecked({ Update-Preview })
+
+$browseFileButton.Add_Click({
+    $dlg = [Microsoft.Win32.OpenFileDialog]::new()
+    $dlg.Title = '选择 Scoop 导出清单 (scoopfile.json)'
+    $dlg.Filter = 'JSON 文件 (*.json)|*.json|所有文件 (*.*)|*.*'
+    $dlg.InitialDirectory = [Environment]::GetFolderPath('Desktop')
+    if ($dlg.ShowDialog() -eq $true) {
+        $fileTextBox.Text = $dlg.FileName
+    }
+})
 
 $enterHandler = {
     param($sender, $e)
@@ -1698,6 +1779,7 @@ $appTextBox.Add_KeyDown($enterHandler)
 $queryTextBox.Add_KeyDown($enterHandler)
 $bucketTextBox.Add_KeyDown($enterHandler)
 $repoTextBox.Add_KeyDown($enterHandler)
+$fileTextBox.Add_KeyDown($enterHandler)
 
 $copyButton.Add_Click({
     Update-Preview
@@ -1735,6 +1817,7 @@ $runButton.Add_Click({
         query = $queryTextBox.Text
         bucket = $bucketTextBox.Text
         repo = $repoTextBox.Text
+        file = $fileTextBox.Text
     }
     foreach ($field in @($script:SelectedCommand.Required)) {
         if ([string]::IsNullOrWhiteSpace($normalized[$field])) {
@@ -1742,6 +1825,7 @@ $runButton.Add_Click({
                 'app' { '软件名称' }
                 'query' { '搜索关键词' }
                 'bucket' { 'Bucket 名称' }
+                'file' { '清单路径' }
                 default { $field }
             }
             [void][System.Windows.MessageBox]::Show("请填写「$label」。", '缺少参数', 'OK', 'Warning')
@@ -1751,6 +1835,22 @@ $runButton.Add_Click({
 
     Update-Preview
     $commandText = $previewTextBox.Text
+
+    if ($script:SelectedCommand.PSObject.Properties['LocalAction'] -and $script:SelectedCommand.LocalAction -eq 'ExportScoopfile') {
+        $saveDlg = [Microsoft.Win32.SaveFileDialog]::new()
+        $saveDlg.Title = '保存 Scoop 软件清单'
+        $saveDlg.Filter = 'JSON 文件 (*.json)|*.json|所有文件 (*.*)|*.*'
+        $saveDlg.FileName = 'scoopfile.json'
+        $saveDlg.InitialDirectory = [Environment]::GetFolderPath('Desktop')
+        if ($saveDlg.ShowDialog() -ne $true) {
+            return
+        }
+
+        $exportCmd = if ($exportConfigCheckBox.IsChecked) { 'scoop export -c' } else { 'scoop export' }
+        $targetLit = Escape-Arg $saveDlg.FileName
+        Start-ScoopCommand "$exportCmd | Out-File -LiteralPath $targetLit -Encoding UTF8; Write-Output ('已导出软件清单：' + $targetLit)"
+        return
+    }
 
     if ($script:SelectedCommand.PSObject.Properties['LocalAction'] -and $script:SelectedCommand.LocalAction -eq 'CreateShortcut') {
         Clear-Output

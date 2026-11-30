@@ -26,6 +26,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\ScoopHelper.ps1
   - 添加 Bucket 支持官方源（仅填名称）及第三方源（填写「仓库地址」），也支持直接粘贴完整命令（例如 `scoop bucket add winshun https://github.com/LingCore/WinShun`）。
   - 安装、卸载、更新、锁定/解锁、重置等操作支持用空格分隔多个软件名。
 - **自动创建桌面快捷方式**：安装软件时默认勾选「安装成功后自动创建桌面快捷方式」，安装完成后自动识别主程序并在桌面生成 `.lnk` 快捷方式；也支持为已安装软件单独补建。
+- **一键备份与新机迁移**：支持「导出软件清单（`scoopfile.json`）」与「导入软件清单」，可图形化选择本地文件或粘贴远程 URL，在新电脑上快速恢复所有 Bucket 与软件。
 - **便捷执行与日志**：支持 `Enter` 快捷执行、随时「停止」正在运行的命令、一键「复制命令」与「打开日志」。
 - **安全确认**：卸载软件、清理旧版本/缓存、删除 Bucket 等高风险操作会在执行前弹出确认框。
 
@@ -35,3 +36,4 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\ScoopHelper.ps1
 - **更新与维护**：检查可更新、更新 Scoop 自身、更新指定软件、更新全部软件、清理旧版本、清理下载缓存、环境自检
 - **Bucket 管理**：列出 Bucket、查看可用 Bucket、添加 Bucket、删除 Bucket
 - **版本控制**：锁定软件版本、取消锁定版本、切换/重置版本
+- **备份与迁移**：导出软件清单、导入软件清单
