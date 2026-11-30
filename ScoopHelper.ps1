@@ -879,23 +879,27 @@ function Read-NewLogText {
                     </Border>
 
                     <!-- Terminal Text -->
-                    <TextBox x:Name="OutputTextBox"
-                             Grid.Row="1"
-                             Background="Transparent"
-                             Foreground="#E2E8F0"
-                             BorderThickness="0"
-                             Padding="14,10"
-                             FontFamily="Consolas"
-                             FontSize="12.5"
-                             IsReadOnly="True"
-                             TextWrapping="NoWrap"
-                             AcceptsReturn="True"
-                             VerticalScrollBarVisibility="Auto"
-                             HorizontalScrollBarVisibility="Auto">
-                        <TextBox.Resources>
+                    <RichTextBox x:Name="OutputTextBox"
+                                 Grid.Row="1"
+                                 Background="Transparent"
+                                 Foreground="#E2E8F0"
+                                 BorderThickness="0"
+                                 Padding="14,10"
+                                 FontFamily="Consolas"
+                                 FontSize="12.5"
+                                 IsReadOnly="True"
+                                 IsDocumentEnabled="False"
+                                 VerticalScrollBarVisibility="Auto"
+                                 HorizontalScrollBarVisibility="Auto">
+                        <RichTextBox.Resources>
                             <Style TargetType="ScrollBar" BasedOn="{StaticResource DarkScrollBarStyle}"/>
-                        </TextBox.Resources>
-                    </TextBox>
+                            <Style TargetType="Paragraph">
+                                <Setter Property="Margin" Value="0,1,0,1"/>
+                                <Setter Property="LineHeight" Value="18"/>
+                            </Style>
+                        </RichTextBox.Resources>
+                        <FlowDocument PageWidth="2400"/>
+                    </RichTextBox>
                 </Grid>
             </Border>
 
@@ -1183,14 +1187,78 @@ function Build-SidebarNav {
     }
 }
 
+$script:BrushConverter = [System.Windows.Media.BrushConverter]::new()
+$script:OutBrushes = @{
+    Command = $script:BrushConverter.ConvertFromString('#38BDF8')
+    Meta    = $script:BrushConverter.ConvertFromString('#64748B')
+    Success = $script:BrushConverter.ConvertFromString('#4ADE80')
+    Warn    = $script:BrushConverter.ConvertFromString('#FBBF24')
+    Error   = $script:BrushConverter.ConvertFromString('#F87171')
+    Header  = $script:BrushConverter.ConvertFromString('#93C5FD')
+    Divider = $script:BrushConverter.ConvertFromString('#475569')
+    Default = $script:BrushConverter.ConvertFromString('#E2E8F0')
+}
+
+function Clear-Output {
+    $outputTextBox.Document.Blocks.Clear()
+}
+
 function Append-Output {
     param([string]$Text)
 
-    if ([string]::IsNullOrEmpty($Text)) {
+    if ($null -eq $Text -or $Text -eq '') {
         return
     }
 
-    $outputTextBox.AppendText($Text + [Environment]::NewLine)
+    $lines = $Text -split "\r?\n"
+    foreach ($line in $lines) {
+        $p = [System.Windows.Documents.Paragraph]::new()
+        if ($line -eq '') {
+            $p.Margin = [System.Windows.Thickness]::new(0, 0, 0, 4)
+            [void]$outputTextBox.Document.Blocks.Add($p)
+            continue
+        }
+
+        $run = [System.Windows.Documents.Run]::new($line)
+        if ($line -match '^>\s') {
+            $run.Foreground = $script:OutBrushes.Command
+            $run.FontWeight = [System.Windows.FontWeights]::SemiBold
+        }
+        elseif ($line -match '^(?:日志文件|时间|命令)：') {
+            $run.Foreground = $script:OutBrushes.Meta
+        }
+        elseif ($line -match '^退出代码：0$') {
+            $run.Foreground = $script:OutBrushes.Success
+            $run.FontWeight = [System.Windows.FontWeights]::SemiBold
+        }
+        elseif ($line -match '^退出代码：\d+') {
+            $run.Foreground = $script:OutBrushes.Error
+            $run.FontWeight = [System.Windows.FontWeights]::SemiBold
+        }
+        elseif ($line -match '^\s*(?:ERROR|FATAL)\b' -or $line -match 'Exception:') {
+            $run.Foreground = $script:OutBrushes.Error
+        }
+        elseif ($line -match '^\s*WARN(?:ING)?\b' -or $line -eq '[已手动停止执行]') {
+            $run.Foreground = $script:OutBrushes.Warn
+        }
+        elseif ($line -match '^\s*(?:OK\.?|Done\.?)\s*$' -or $line -match '(?i)was installed successfully|successfully\b') {
+            $run.Foreground = $script:OutBrushes.Success
+        }
+        elseif ($line -match '^\s*-{3,}(?:\s+-{2,})*\s*$') {
+            $run.Foreground = $script:OutBrushes.Divider
+        }
+        elseif ($line -match '^(?:Name\s+(?:Installed\s+)?Version|Name\s+Source\s+Updated)') {
+            $run.Foreground = $script:OutBrushes.Header
+            $run.FontWeight = [System.Windows.FontWeights]::SemiBold
+        }
+        else {
+            $run.Foreground = $script:OutBrushes.Default
+        }
+
+        [void]$p.Inlines.Add($run)
+        [void]$outputTextBox.Document.Blocks.Add($p)
+    }
+
     $outputTextBox.ScrollToEnd()
 }
 
@@ -1221,11 +1289,7 @@ function Set-RunningState {
 function Flush-CommandOutput {
     $newText = Read-NewLogText
     if (-not [string]::IsNullOrEmpty($newText)) {
-        $outputTextBox.AppendText($newText)
-        if (-not $newText.EndsWith([Environment]::NewLine)) {
-            $outputTextBox.AppendText([Environment]::NewLine)
-        }
-        $outputTextBox.ScrollToEnd()
+        Append-Output ($newText.TrimEnd("`r", "`n"))
     }
 
     if ($null -ne $script:CurrentProcess -and $script:CurrentProcess.HasExited) {
@@ -1236,11 +1300,7 @@ function Flush-CommandOutput {
 
         $tailText = Read-NewLogText
         if (-not [string]::IsNullOrEmpty($tailText)) {
-            $outputTextBox.AppendText($tailText)
-            if (-not $tailText.EndsWith([Environment]::NewLine)) {
-                $outputTextBox.AppendText([Environment]::NewLine)
-            }
-            $outputTextBox.ScrollToEnd()
+            Append-Output ($tailText.TrimEnd("`r", "`n"))
         }
 
         Append-Output ''
@@ -1299,15 +1359,15 @@ function Start-ScoopCommand {
         return
     }
 
-    $outputTextBox.Clear()
+    Clear-Output
     Append-Output "> $CommandText"
     $script:CurrentLogPath = New-RunLogPath
-    $script:CurrentLogPosition = 0
     Set-Content -LiteralPath $script:CurrentLogPath -Value @(
         "时间：$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
         "命令：$CommandText"
         ''
     ) -Encoding UTF8
+    $script:CurrentLogPosition = (Get-Item -LiteralPath $script:CurrentLogPath).Length
     $footerLogText.Text = "当前日志：$script:CurrentLogPath"
     Append-Output "日志文件：$script:CurrentLogPath"
     Append-Output ''
@@ -1326,8 +1386,8 @@ catch {
 try {
     & {
         $CommandText
-    } *>&1 | ForEach-Object {
-        `$line = (`$_ | Out-String).TrimEnd("``r", "``n")
+    } *>&1 | Out-String -Stream -Width 200 | ForEach-Object {
+        `$line = `$_.TrimEnd("``r", "``n")
         `$line = [regex]::Replace(`$line, '\x1B\[[0-9;?]*[ -/]*[@-~]', '')
         Add-Content -LiteralPath $logPathLiteral -Encoding UTF8 -Value `$line
     }
@@ -1411,7 +1471,7 @@ $stopButton.Add_Click({
 })
 
 $clearButton.Add_Click({
-    $outputTextBox.Clear()
+    Clear-Output
 })
 
 $openLogButton.Add_Click({
