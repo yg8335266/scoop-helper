@@ -42,12 +42,14 @@ $script:SelectedCommand = $null
 $script:PendingShortcutApps = @()
 $script:NavButtons = New-Object System.Collections.Generic.List[System.Windows.Controls.Button]
 
+$script:HasScoopSearch = ($null -ne (Get-Command scoop-search -ErrorAction SilentlyContinue))
+
 $script:Commands = @(
     [pscustomobject]@{
         Category = '软件管理'
         Name = '搜索软件'
-        Command = 'scoop search {query}'
-        Description = '按关键词搜索可用 Scoop 软件包。'
+        Command = if ($script:HasScoopSearch) { 'scoop-search {query}' } else { 'scoop search {query}' }
+        Description = if ($script:HasScoopSearch) { '按关键词搜索可用 Scoop 软件包（已自动启用 scoop-search 本地高速搜索）。' } else { '按关键词搜索可用 Scoop 软件包。' }
         Required = @('query')
         Confirm = $false
     },
@@ -275,6 +277,12 @@ function Strip-MatchingCommandPrefix {
             }
             return ''
         }
+    }
+    if ($prefix -eq 'scoop-search' -and $trimmed -match '^(?i)scoop\s+search(?:\s+(.*))?$') {
+        if ($null -ne $Matches[1]) {
+            return $Matches[1].Trim()
+        }
+        return ''
     }
 
     return $trimmed
@@ -1112,6 +1120,15 @@ function Read-NewLogText {
                             </Grid.ColumnDefinitions>
                             <CheckBox x:Name="DesktopShortcutCheckBox" Grid.Column="1" Content="安装成功后自动创建桌面快捷方式" IsChecked="True" Foreground="#334155" FontSize="12.5" VerticalAlignment="Center" Cursor="Hand"/>
                         </Grid>
+
+                        <!-- Search Online Option (for Search when scoop-search is installed) -->
+                        <Grid x:Name="SearchOnlineRow" Margin="0,2,0,4" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="96"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <CheckBox x:Name="SearchOnlineCheckBox" Grid.Column="1" Content="使用原版 scoop search 联网搜索（本地未命中时查 GitHub）" IsChecked="False" Foreground="#334155" FontSize="12.5" VerticalAlignment="Center" Cursor="Hand"/>
+                        </Grid>
                     </StackPanel>
 
                     <!-- Preview Pill -->
@@ -1701,6 +1718,8 @@ $exportConfigRow = $window.FindName('ExportConfigRow')
 $exportConfigCheckBox = $window.FindName('ExportConfigCheckBox')
 $desktopShortcutRow = $window.FindName('DesktopShortcutRow')
 $desktopShortcutCheckBox = $window.FindName('DesktopShortcutCheckBox')
+$searchOnlineRow = $window.FindName('SearchOnlineRow')
+$searchOnlineCheckBox = $window.FindName('SearchOnlineCheckBox')
 
 $appTextBox = $window.FindName('AppTextBox')
 $appHint = $window.FindName('AppHint')
@@ -1755,7 +1774,15 @@ function Update-Preview {
         repo = $repoTextBox.Text.Trim()
         file = $fileTextBox.Text.Trim()
     }
-    $previewTextBox.Text = New-CommandText $script:SelectedCommand $values
+    $cmdObj = $script:SelectedCommand
+    if ($cmdObj.Name -eq '搜索软件' -and $script:HasScoopSearch -and $searchOnlineCheckBox.IsChecked) {
+        $cmdObj = [pscustomobject]@{
+            Name = $cmdObj.Name
+            Command = 'scoop search {query}'
+            Required = $cmdObj.Required
+        }
+    }
+    $previewTextBox.Text = New-CommandText $cmdObj $values
 }
 
 function Select-Command {
@@ -1772,6 +1799,7 @@ function Select-Command {
     $allFields = $required + $optional
 
     $isInstall = ($CommandInfo.Name -eq '安装软件')
+    $isSearch = ($CommandInfo.Name -eq '搜索软件' -and $script:HasScoopSearch)
     $isExport = ($CommandInfo.PSObject.Properties['LocalAction'] -and $CommandInfo.LocalAction -eq 'ExportScoopfile')
 
     $appRow.Visibility = if ($allFields -contains 'app') { 'Visible' } else { 'Collapsed' }
@@ -1781,7 +1809,8 @@ function Select-Command {
     $fileRow.Visibility = if ($allFields -contains 'file') { 'Visible' } else { 'Collapsed' }
     $exportConfigRow.Visibility = if ($isExport) { 'Visible' } else { 'Collapsed' }
     $desktopShortcutRow.Visibility = if ($isInstall) { 'Visible' } else { 'Collapsed' }
-    $paramsPanel.Visibility = if ($allFields.Count -gt 0 -or $isInstall -or $isExport) { 'Visible' } else { 'Collapsed' }
+    $searchOnlineRow.Visibility = if ($isSearch) { 'Visible' } else { 'Collapsed' }
+    $paramsPanel.Visibility = if ($allFields.Count -gt 0 -or $isInstall -or $isExport -or $isSearch) { 'Visible' } else { 'Collapsed' }
 
     foreach ($btn in $script:NavButtons) {
         $btn.Tag = if ($btn.DataContext -eq $CommandInfo) { 'Selected' } else { $null }
@@ -2286,6 +2315,8 @@ $repoTextBox.Add_TextChanged({ Update-InputHints; Update-Preview })
 $fileTextBox.Add_TextChanged({ Update-InputHints; Update-Preview })
 $exportConfigCheckBox.Add_Checked({ Update-Preview })
 $exportConfigCheckBox.Add_Unchecked({ Update-Preview })
+$searchOnlineCheckBox.Add_Checked({ Update-Preview })
+$searchOnlineCheckBox.Add_Unchecked({ Update-Preview })
 
 $browseFileButton.Add_Click({
     $dlg = [Microsoft.Win32.OpenFileDialog]::new()
