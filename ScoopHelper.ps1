@@ -1856,6 +1856,182 @@ function Select-Command {
     elseif ($fileRow.Visibility -eq 'Visible') { [void]$fileTextBox.Focus() }
 }
 
+function Show-ModernDialog {
+    param(
+        [string]$Title = '提示',
+        [string]$Message,
+        [string]$CodeText = '',
+        [ValidateSet('Information', 'Warning', 'Error')][string]$Kind = 'Information',
+        [switch]$Confirm
+    )
+
+    $bc = [System.Windows.Media.BrushConverter]::new()
+    $dlg = [System.Windows.Window]::new()
+    $dlg.Title = $Title
+    $dlg.Width = 430
+    $dlg.SizeToContent = 'Height'
+    $dlg.WindowStartupLocation = 'CenterOwner'
+    if ($window.IsVisible) { $dlg.Owner = $window }
+    $dlg.ResizeMode = 'NoResize'
+    $dlg.WindowStyle = 'None'
+    $dlg.BorderThickness = [System.Windows.Thickness]::new(1)
+    $dlg.BorderBrush = $bc.ConvertFromString('#CBD5E1')
+    $dlg.Background = $bc.ConvertFromString('#F8FAFC')
+    $dlg.FontFamily = $window.FontFamily
+    try { $dlg.Icon = $window.Icon } catch {}
+
+    $chrome = [System.Windows.Shell.WindowChrome]::new()
+    $chrome.CaptionHeight = 38
+    $chrome.GlassFrameThickness = [System.Windows.Thickness]::new(0)
+    $chrome.CornerRadius = [System.Windows.CornerRadius]::new(0)
+    $chrome.UseAeroCaptionButtons = $false
+    [System.Windows.Shell.WindowChrome]::SetWindowChrome($dlg, $chrome)
+
+    $dlg.Add_SourceInitialized({
+        try {
+            $h = [System.Windows.Interop.WindowInteropHelper]::new($dlg).Handle
+            if ($h -ne [IntPtr]::Zero) {
+                $cp = 2
+                [void][Win11Dwm]::DwmSetWindowAttribute($h, 33, [ref]$cp, 4)
+            }
+        }
+        catch {
+        }
+    })
+
+    $root = [System.Windows.Controls.StackPanel]::new()
+
+    # Header
+    $header = [System.Windows.Controls.Grid]::new()
+    $header.Height = 38
+    $header.Background = $bc.ConvertFromString('#FFFFFF')
+    $titleTb = [System.Windows.Controls.TextBlock]::new()
+    $titleTb.Text = $Title
+    $titleTb.FontSize = 13.5
+    $titleTb.FontWeight = [System.Windows.FontWeights]::Bold
+    $titleTb.Foreground = $bc.ConvertFromString('#0F172A')
+    $titleTb.VerticalAlignment = 'Center'
+    $titleTb.Margin = [System.Windows.Thickness]::new(16, 0, 0, 0)
+    [void]$header.Children.Add($titleTb)
+
+    $closeDlgBtn = [System.Windows.Controls.Button]::new()
+    $closeDlgBtn.Style = $window.FindResource('CloseButtonStyle')
+    $closeDlgBtn.HorizontalAlignment = 'Right'
+    $closeDlgBtn.Width = 42
+    $closePath = [System.Windows.Shapes.Path]::new()
+    $closePath.Data = [System.Windows.Media.Geometry]::Parse('M 0.5,0.5 L 9.5,9.5 M 9.5,0.5 L 0.5,9.5')
+    $closePath.Width = 10
+    $closePath.Height = 10
+    $closePath.StrokeThickness = 1.1
+    $closePath.Stroke = $bc.ConvertFromString('#475569')
+    $closeDlgBtn.Content = $closePath
+    $closeDlgBtn.Add_Click({ $dlg.DialogResult = $false; $dlg.Close() })
+    [void]$header.Children.Add($closeDlgBtn)
+    [void]$root.Children.Add($header)
+
+    # Body
+    $bodyWrap = [System.Windows.Controls.StackPanel]::new()
+    $bodyWrap.Margin = [System.Windows.Thickness]::new(18, 16, 18, 18)
+
+    $contentGrid = [System.Windows.Controls.Grid]::new()
+    $c0 = [System.Windows.Controls.ColumnDefinition]::new(); $c0.Width = [System.Windows.GridLength]::Auto
+    $c1 = [System.Windows.Controls.ColumnDefinition]::new(); $c1.Width = [System.Windows.GridLength]::new(1, [System.Windows.GridUnitType]::Star)
+    [void]$contentGrid.ColumnDefinitions.Add($c0)
+    [void]$contentGrid.ColumnDefinitions.Add($c1)
+
+    $badgeColors = switch ($Kind) {
+        'Warning' { @{ Bg = '#FEF3C7'; Fg = '#D97706'; Glyph = '!' } }
+        'Error'   { @{ Bg = '#FEE2E2'; Fg = '#DC2626'; Glyph = '✕' } }
+        default   { @{ Bg = '#DBEAFE'; Fg = '#2563EB'; Glyph = 'i' } }
+    }
+    $badge = [System.Windows.Controls.Border]::new()
+    $badge.Width = 34
+    $badge.Height = 34
+    $badge.CornerRadius = [System.Windows.CornerRadius]::new(17)
+    $badge.Background = $bc.ConvertFromString($badgeColors.Bg)
+    $badge.VerticalAlignment = 'Top'
+    $badge.Margin = [System.Windows.Thickness]::new(0, 0, 14, 0)
+    $glyphTb = [System.Windows.Controls.TextBlock]::new()
+    $glyphTb.Text = $badgeColors.Glyph
+    $glyphTb.FontSize = 15
+    $glyphTb.FontWeight = [System.Windows.FontWeights]::Bold
+    $glyphTb.Foreground = $bc.ConvertFromString($badgeColors.Fg)
+    $glyphTb.HorizontalAlignment = 'Center'
+    $glyphTb.VerticalAlignment = 'Center'
+    $badge.Child = $glyphTb
+    [void]$contentGrid.Children.Add($badge)
+
+    $textStack = [System.Windows.Controls.StackPanel]::new()
+    [System.Windows.Controls.Grid]::SetColumn($textStack, 1)
+    $msgTb = [System.Windows.Controls.TextBlock]::new()
+    $msgTb.Text = $Message
+    $msgTb.FontSize = 13
+    $msgTb.Foreground = $bc.ConvertFromString('#0F172A')
+    $msgTb.TextWrapping = 'Wrap'
+    $msgTb.VerticalAlignment = 'Center'
+    [void]$textStack.Children.Add($msgTb)
+
+    if (-not [string]::IsNullOrWhiteSpace($CodeText)) {
+        $codeBorder = [System.Windows.Controls.Border]::new()
+        $codeBorder.Background = $bc.ConvertFromString('#FFFFFF')
+        $codeBorder.BorderBrush = $bc.ConvertFromString('#E2E8F0')
+        $codeBorder.BorderThickness = [System.Windows.Thickness]::new(1)
+        $codeBorder.CornerRadius = [System.Windows.CornerRadius]::new(6)
+        $codeBorder.Padding = [System.Windows.Thickness]::new(10, 7, 10, 7)
+        $codeBorder.Margin = [System.Windows.Thickness]::new(0, 10, 0, 0)
+        $codeTb = [System.Windows.Controls.TextBlock]::new()
+        $codeTb.Text = $CodeText
+        $codeTb.FontFamily = [System.Windows.Media.FontFamily]::new('Consolas')
+        $codeTb.FontSize = 12.5
+        $codeTb.Foreground = $bc.ConvertFromString('#0F172A')
+        $codeTb.TextWrapping = 'Wrap'
+        $codeBorder.Child = $codeTb
+        [void]$textStack.Children.Add($codeBorder)
+    }
+
+    [void]$contentGrid.Children.Add($textStack)
+    [void]$bodyWrap.Children.Add($contentGrid)
+
+    # Buttons
+    $btnPanel = [System.Windows.Controls.StackPanel]::new()
+    $btnPanel.Orientation = 'Horizontal'
+    $btnPanel.HorizontalAlignment = 'Right'
+    $btnPanel.Margin = [System.Windows.Thickness]::new(0, 18, 0, 0)
+
+    if ($Confirm) {
+        $okBtn = [System.Windows.Controls.Button]::new()
+        $okBtn.Content = '确认执行'
+        $okBtn.Style = $window.FindResource($(if ($Kind -eq 'Warning' -or $Kind -eq 'Error') { 'DangerButtonStyle' } else { 'PrimaryButtonStyle' }))
+        $okBtn.IsDefault = $true
+        $okBtn.Margin = [System.Windows.Thickness]::new(0, 0, 10, 0)
+        $okBtn.Add_Click({ $dlg.DialogResult = $true; $dlg.Close() })
+
+        $cancelBtn = [System.Windows.Controls.Button]::new()
+        $cancelBtn.Content = '取消'
+        $cancelBtn.Style = $window.FindResource('SecondaryButtonStyle')
+        $cancelBtn.IsCancel = $true
+        $cancelBtn.Add_Click({ $dlg.DialogResult = $false; $dlg.Close() })
+
+        [void]$btnPanel.Children.Add($okBtn)
+        [void]$btnPanel.Children.Add($cancelBtn)
+    }
+    else {
+        $okBtn = [System.Windows.Controls.Button]::new()
+        $okBtn.Content = '确定'
+        $okBtn.Style = $window.FindResource('PrimaryButtonStyle')
+        $okBtn.IsDefault = $true
+        $okBtn.IsCancel = $true
+        $okBtn.Add_Click({ $dlg.DialogResult = $true; $dlg.Close() })
+        [void]$btnPanel.Children.Add($okBtn)
+    }
+
+    [void]$bodyWrap.Children.Add($btnPanel)
+    [void]$root.Children.Add($bodyWrap)
+    $dlg.Content = $root
+
+    return ($dlg.ShowDialog() -eq $true)
+}
+
 function Build-SidebarNav {
     param([string]$Filter = '')
 
@@ -2402,7 +2578,7 @@ $openLogButton.Add_Click({
 
 $runButton.Add_Click({
     if ($null -eq $script:SelectedCommand) {
-        [void][System.Windows.MessageBox]::Show('请先在左侧选择一个操作。', '提示', 'OK', 'Information')
+        [void](Show-ModernDialog -Title '提示' -Message '请先在左侧选择一个操作。' -Kind 'Information')
         return
     }
 
@@ -2422,7 +2598,7 @@ $runButton.Add_Click({
                 'file' { '清单路径' }
                 default { $field }
             }
-            [void][System.Windows.MessageBox]::Show("请填写「$label」。", '缺少参数', 'OK', 'Warning')
+            [void](Show-ModernDialog -Title '缺少参数' -Message "请填写「$label」。" -Kind 'Warning')
             return
         }
     }
@@ -2466,8 +2642,8 @@ $runButton.Add_Click({
     }
 
     if ($script:SelectedCommand.Confirm) {
-        $result = [System.Windows.MessageBox]::Show("确认执行以下命令？`n`n$commandText", '确认操作', 'YesNo', 'Warning')
-        if ($result -ne 'Yes') {
+        $confirmed = Show-ModernDialog -Title '确认操作' -Message '确认执行以下操作？' -CodeText $commandText -Kind 'Warning' -Confirm
+        if (-not $confirmed) {
             $script:PendingShortcutApps = @()
             return
         }
@@ -2872,7 +3048,7 @@ function Load-ManifestIntoForm {
         $m = $raw | ConvertFrom-Json
     }
     catch {
-        [void][System.Windows.MessageBox]::Show("解析 JSON 失败：`n$($_.Exception.Message)", '读取失败', 'OK', 'Error')
+        [void](Show-ModernDialog -Title '读取失败' -Message "解析 JSON 失败：`n$($_.Exception.Message)" -Kind 'Error')
         return
     }
 
@@ -3346,7 +3522,7 @@ function Start-DownloadAndHash {
 
     $u = $Url.Trim()
     if ([string]::IsNullOrWhiteSpace($u)) {
-        [void][System.Windows.MessageBox]::Show('请先填写下载直链 URL。', '提示', 'OK', 'Information')
+        [void](Show-ModernDialog -Title '提示' -Message '请先填写下载直链 URL。' -Kind 'Information')
         return
     }
     # Strip Scoop #/rename suffix for downloading
@@ -3401,13 +3577,13 @@ function Start-DownloadAndHash {
 
 function Save-CurrentManifest {
     if ([string]::IsNullOrWhiteSpace($script:BucketRepoDir) -or -not (Test-Path -LiteralPath $script:BucketRepoDir)) {
-        [void][System.Windows.MessageBox]::Show('请先在左侧「+ 新建仓库」或「打开仓库」。', '未选择 Bucket', 'OK', 'Warning')
+        [void](Show-ModernDialog -Title '未选择 Bucket' -Message '请先在左侧「+ 新建仓库」或「打开仓库」。' -Kind 'Warning')
         return $null
     }
 
     $normName = Normalize-ScoopAppName $bmAppNameBox.Text
     if ([string]::IsNullOrWhiteSpace($normName)) {
-        [void][System.Windows.MessageBox]::Show('请填写「软件名称」。', '缺少参数', 'OK', 'Warning')
+        [void](Show-ModernDialog -Title '缺少参数' -Message '请填写「软件名称」。' -Kind 'Warning')
         return $null
     }
     if ($bmAppNameBox.Text.Trim() -ne $normName) {
@@ -3686,11 +3862,11 @@ $bmTestInstallBtn.Add_Click({
 
 $bmGitPushBtn.Add_Click({
     if ([string]::IsNullOrWhiteSpace($script:BucketRepoDir) -or -not (Test-Path -LiteralPath $script:BucketRepoDir)) {
-        [void][System.Windows.MessageBox]::Show('请先打开或新建一个 Bucket 仓库。', '未选择 Bucket', 'OK', 'Warning')
+        [void](Show-ModernDialog -Title '未选择 Bucket' -Message '请先打开或新建一个 Bucket 仓库。' -Kind 'Warning')
         return
     }
     if (-not (Test-Path -LiteralPath (Join-Path $script:BucketRepoDir '.git'))) {
-        [void][System.Windows.MessageBox]::Show('该目录尚未初始化 Git 仓库，或未关联远程地址。', '无法推送', 'OK', 'Warning')
+        [void](Show-ModernDialog -Title '无法推送' -Message '该目录尚未初始化 Git 仓库，或未关联远程地址。' -Kind 'Warning')
         return
     }
     $msg = $bmCommitMsgBox.Text.Trim()
