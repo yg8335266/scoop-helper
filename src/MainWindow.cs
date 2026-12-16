@@ -550,6 +550,7 @@ namespace ScoopHelper
                     cm.Items.Add(UiHelpers.MakeMenuItem("\uE8B7", "安装路径 (prefix)", () => ConfirmAndRun(new[] { "prefix", item.Name }, "安装路径", "显示 " + item.Name + " 在硬盘上的安装路径。")));
                     cm.Items.Add(UiHelpers.MakeMenuItem("\uE8A5", "查看清单 (cat)", () => ConfirmAndRun(new[] { "cat", item.Name }, "查看软件清单", "查看 " + item.Name + " 的原始清单文件内容。")));
                     cm.Items.Add(UiHelpers.MakeMenuItem("\uEA18", "安全查毒 (virustotal)", () => ConfirmAndRun(new[] { "virustotal", item.Name }, "安全查毒", "使用 VirusTotal 检查 " + item.Name + " 安装包安全性。"), true, cm));
+                    cm.Items.Add(UiHelpers.MakeMenuItem("\uE8AB", "切换来源仓库", () => { var t = SwitchAppBucketAsync(item); }, true, cm));
                     cm.PlacementTarget = moreBtn;
                     cm.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
                     cm.IsOpen = true;
@@ -593,6 +594,58 @@ namespace ScoopHelper
 
                 row.Children.Add(leftStack);
                 _appsListPanel.Children.Add(MakeRowCard(row));
+            }
+        }
+
+        private async Task SwitchAppBucketAsync(AppItem item)
+        {
+            if (!_allBuckets.Any())
+            {
+                ShowNotice("提示", "当前没有可用的软件仓库，请先在“软件仓库”中添加仓库。");
+                return;
+            }
+            var dlg = new SwitchBucketDialog(this, item.Name, item.Source, _allBuckets.Select(b => b.Name));
+            if (dlg.ShowDialog() != true || string.IsNullOrEmpty(dlg.SelectedBucket) || dlg.SelectedBucket == item.Source)
+                return;
+
+            var res = await ScoopRunner.ExecAsync("prefix", item.Name);
+            var prefix = (res.Stdout ?? "").Trim().Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+            if (string.IsNullOrEmpty(prefix) || !Directory.Exists(prefix))
+            {
+                ShowNotice("切换失败", "未找到 " + item.Name + " 的安装目录。", true);
+                return;
+            }
+            var installJson = Path.Combine(prefix, "install.json");
+            if (!File.Exists(installJson))
+            {
+                ShowNotice("切换失败", "未找到安装记录文件：\n" + installJson, true);
+                return;
+            }
+
+            try
+            {
+                var content = File.ReadAllText(installJson, System.Text.Encoding.UTF8);
+                var rx = new System.Text.RegularExpressions.Regex(@"(""bucket""\s*:\s*"")[^""]*("")");
+                string updated;
+                if (rx.IsMatch(content))
+                {
+                    updated = rx.Replace(content, "$1" + dlg.SelectedBucket + "$2", 1);
+                }
+                else
+                {
+                    var idx = content.LastIndexOf('}');
+                    if (idx < 0) throw new Exception("install.json 格式异常");
+                    var before = content.Substring(0, idx).TrimEnd();
+                    var comma = before.EndsWith("{") ? "" : ",";
+                    updated = before + comma + "\n  \"bucket\": \"" + dlg.SelectedBucket + "\"\n}";
+                }
+                File.WriteAllText(installJson, updated, new System.Text.UTF8Encoding(false));
+                ShowNotice("切换成功", "已将 " + item.Name + " 的来源仓库无损切换为：" + dlg.SelectedBucket);
+                await RefreshOverviewAsync();
+            }
+            catch (Exception ex)
+            {
+                ShowNotice("切换失败", "修改 install.json 出错：" + ex.Message, true);
             }
         }
 
