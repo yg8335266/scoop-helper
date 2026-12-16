@@ -29,3 +29,8 @@
 
 - **直接使用**：双击 `Scoop助手.exe` 即可运行（主题偏好保存在同目录 `theme.txt`）。
 - **自行编译**：在 PowerShell 中运行 `./build.ps1`，即可使用 Windows 自带的 `.NET Framework` `csc.exe` 重新编译生成 `Scoop助手.exe`。
+
+## 开源声明
+
+本项目基于 [MIT License](LICENSE) 开源协议发布。您可以自由使用、复制、修改、合并、出版发行、散布、再授权及贩售本软件及其副本，只需在软件及副本中保留原作者版权声明与本许可声明即可。
+
