@@ -1,2 +1,3 @@
-.ace-tool/
-logs/
+theme.txt
+*.log
+*.tmp
