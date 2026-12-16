@@ -437,26 +437,31 @@ namespace ScoopHelper
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-            var toolbar = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
-            _appFilterBox = UiHelpers.MakeInput("输入软件名称筛选...", 220);
-            _appFilterBox.Margin = new Thickness(0, 0, 8, 6);
-            _appFilterBox.TextChanged += (s, e) => ApplyAppsFilter();
-            toolbar.Children.Add(_appFilterBox);
+            var toolbar = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
+            var rightToolBtns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
             var b1 = UiHelpers.MakeBtn("全部更新", BtnKind.Primary, false, (s, e) =>
                 ConfirmAndRun(new[] { "update", "*" }, "更新全部软件", "即将检查并更新所有已安装且未锁定的软件到最新版本。"), "\uE74A");
-            b1.Margin = new Thickness(0, 0, 8, 6);
-            toolbar.Children.Add(b1);
+            b1.Margin = new Thickness(0, 0, 8, 0);
+            rightToolBtns.Children.Add(b1);
 
             var b2 = UiHelpers.MakeBtn("更新 Scoop 本体", BtnKind.Default, false, (s, e) =>
                 ConfirmAndRun(new[] { "update" }, "更新 Scoop 本体", "即将更新 Scoop 自身以及所有已添加软件仓库的最新软件清单。"), "\uE895");
-            b2.Margin = new Thickness(0, 0, 8, 6);
-            toolbar.Children.Add(b2);
+            b2.Margin = new Thickness(0, 0, 8, 0);
+            rightToolBtns.Children.Add(b2);
 
             var b3 = UiHelpers.MakeBtn("一键清理旧版", BtnKind.Default, false, (s, e) =>
                 ConfirmAndRun(new[] { "cleanup", "*" }, "清理所有旧版本", "即将删除所有软件残留的旧版本文件，释放硬盘空间（不影响当前使用版本）。"), "\uE74D");
-            b3.Margin = new Thickness(0, 0, 0, 6);
-            toolbar.Children.Add(b3);
+            rightToolBtns.Children.Add(b3);
+
+            DockPanel.SetDock(rightToolBtns, Dock.Right);
+            toolbar.Children.Add(rightToolBtns);
+
+            _appFilterBox = UiHelpers.MakeInput("输入软件名称筛选...", 180);
+            _appFilterBox.VerticalAlignment = VerticalAlignment.Center;
+            _appFilterBox.Margin = new Thickness(0, 0, 10, 0);
+            _appFilterBox.TextChanged += (s, e) => ApplyAppsFilter();
+            toolbar.Children.Add(_appFilterBox);
 
             Grid.SetRow(toolbar, 0);
             grid.Children.Add(toolbar);
