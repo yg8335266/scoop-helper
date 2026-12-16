@@ -320,16 +320,15 @@ namespace ScoopHelper
                     continue;
                 }
                 if (!inTable) continue;
-                var parts = Regex.Split(trimmed, @"\s{2,}");
-                if (parts.Length >= 2)
+                var m = Regex.Match(trimmed, @"^(\S+)\s+(\S+)\s+(\S+)(?:\s+(.*))?$");
+                if (m.Success)
                 {
                     items.Add(new StatusItem
                     {
-                        Name = parts[0],
-                        Installed = parts.Length > 1 ? parts[1] : "",
-                        Latest = parts.Length > 2 ? parts[2] : "",
-                        MissingDeps = parts.Length > 3 ? parts[3] : "",
-                        Info = parts.Length > 4 ? string.Join(" ", parts.Skip(4)) : ""
+                        Name = m.Groups[1].Value,
+                        Installed = m.Groups[2].Value,
+                        Latest = m.Groups[3].Value,
+                        Info = (m.Groups[4].Value ?? "").Trim()
                     });
                 }
             }
