@@ -89,6 +89,63 @@ namespace ScoopHelper
         }
     }
 
+    public class SwitchBucketDialog : Window
+    {
+        public string SelectedBucket { get; private set; }
+
+        public SwitchBucketDialog(Window owner, string appName, string currentBucket, System.Collections.Generic.IEnumerable<string> buckets)
+        {
+            Owner = owner;
+            Title = "切换来源仓库";
+            Width = 420;
+            MinWidth = 340;
+            SizeToContent = SizeToContent.Height;
+            ResizeMode = ResizeMode.NoResize;
+            WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            DialogChrome.Apply(this);
+
+            var root = new StackPanel { Margin = new Thickness(20, 16, 20, 18) };
+
+            var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+            var ic = UiHelpers.MakeIcon("\uE8AB", 17, "PrimaryBrush");
+            ic.Margin = new Thickness(0, 1, 8, 0);
+            titleRow.Children.Add(ic);
+            titleRow.Children.Add(UiHelpers.MakeTitle("切换来源仓库（" + appName + "）", 15.5));
+            root.Children.Add(titleRow);
+
+            root.Children.Add(UiHelpers.MakeDesc("无损修改软件记录的来源仓库（不卸载、不丢失任何数据），以后将从新仓库检查并更新。"));
+
+            var curTb = new TextBlock { Text = "当前来源：" + currentBucket, FontSize = 12.5, Margin = new Thickness(0, 2, 0, 8) };
+            curTb.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+            root.Children.Add(curTb);
+
+            var combo = UiHelpers.MakeCombo(240);
+            combo.HorizontalAlignment = HorizontalAlignment.Stretch;
+            combo.Margin = new Thickness(0, 0, 0, 18);
+            foreach (var b in buckets) combo.Items.Add(b);
+            if (combo.Items.Contains(currentBucket)) combo.SelectedItem = currentBucket;
+            else if (combo.Items.Count > 0) combo.SelectedIndex = 0;
+            root.Children.Add(combo);
+
+            var btnRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            var cancelBtn = UiHelpers.MakeBtn("取消", BtnKind.Default, false, (s, e) => { DialogResult = false; Close(); });
+            cancelBtn.Margin = new Thickness(0, 0, 10, 0);
+            cancelBtn.IsCancel = true;
+            var okBtn = UiHelpers.MakeBtn("确认切换", BtnKind.Primary, false, (s, e) =>
+            {
+                SelectedBucket = combo.SelectedItem != null ? combo.SelectedItem.ToString() : null;
+                DialogResult = true;
+                Close();
+            });
+            okBtn.IsDefault = true;
+            btnRow.Children.Add(cancelBtn);
+            btnRow.Children.Add(okBtn);
+            root.Children.Add(btnRow);
+
+            Content = root;
+        }
+    }
+
     public class ConfirmDialog : Window
     {
         public string[] FinalArgs { get; private set; }
