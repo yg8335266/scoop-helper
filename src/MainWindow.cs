@@ -615,10 +615,12 @@ namespace ScoopHelper
                 ShowNotice("切换失败", "未找到 " + item.Name + " 的安装目录。", true);
                 return;
             }
-            var installJson = Path.Combine(prefix, "install.json");
+            var scoopInstallJson = Path.Combine(prefix, "scoop-install.json");
+            var legacyInstallJson = Path.Combine(prefix, "install.json");
+            var installJson = File.Exists(scoopInstallJson) ? scoopInstallJson : legacyInstallJson;
             if (!File.Exists(installJson))
             {
-                ShowNotice("切换失败", "未找到安装记录文件：\n" + installJson, true);
+                ShowNotice("切换失败", "未找到安装记录文件（scoop-install.json / install.json）：\n" + prefix, true);
                 return;
             }
 
