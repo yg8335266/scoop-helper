@@ -169,7 +169,67 @@ namespace ScoopHelper
             });
         }
 
-        public static Process RunStreamAsync(string[] args, Action<string> onLine, Action<int> onDone)
+        private static string _cachedCacheDir;
+
+        public static string GetCacheDir()
+        {
+            if (!string.IsNullOrEmpty(_cachedCacheDir) && System.IO.Directory.Exists(_cachedCacheDir))
+                return _cachedCacheDir;
+
+            var envCache = Environment.GetEnvironmentVariable("SCOOP_CACHE");
+            if (!string.IsNullOrEmpty(envCache) && System.IO.Directory.Exists(envCache))
+                return (_cachedCacheDir = envCache);
+
+            var envScoop = Environment.GetEnvironmentVariable("SCOOP");
+            if (!string.IsNullOrEmpty(envScoop))
+            {
+                var p = System.IO.Path.Combine(envScoop, "cache");
+                if (System.IO.Directory.Exists(p)) return (_cachedCacheDir = p);
+            }
+
+            var fastExe = FindScoopSearchExe();
+            if (!string.IsNullOrEmpty(fastExe))
+            {
+                // e.g. C:\Software\Scoop\root\shims\scoop-search.exe -> ..\cache
+                try
+                {
+                    var root = System.IO.Path.GetFullPath(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(fastExe), "..", "cache"));
+                    if (System.IO.Directory.Exists(root)) return (_cachedCacheDir = root);
+                }
+                catch { }
+            }
+
+            var userCache = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "scoop", "cache");
+            if (System.IO.Directory.Exists(userCache)) return (_cachedCacheDir = userCache);
+            return null;
+        }
+
+        public static long ParseSizeBytes(string sizeText)
+        {
+            var m = Regex.Match(sizeText ?? "", @"([\d.]+)\s*([KMGT]?B)", RegexOptions.IgnoreCase);
+            if (!m.Success) return 0;
+            double val;
+            if (!double.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out val))
+                return 0;
+            switch (m.Groups[2].Value.ToUpperInvariant())
+            {
+                case "KB": return (long)(val * 1024);
+                case "MB": return (long)(val * 1024 * 1024);
+                case "GB": return (long)(val * 1024 * 1024 * 1024);
+                case "TB": return (long)(val * 1024L * 1024 * 1024 * 1024);
+                default: return (long)val;
+            }
+        }
+
+        public static string FormatBytes(long bytes)
+        {
+            if (bytes >= 1024L * 1024 * 1024) return (bytes / (1024.0 * 1024 * 1024)).ToString("0.00") + " GB";
+            if (bytes >= 1024 * 1024) return (bytes / (1024.0 * 1024)).ToString("0.0") + " MB";
+            if (bytes >= 1024) return (bytes / 1024.0).ToString("0.0") + " KB";
+            return bytes + " B";
+        }
+
+        public static Process RunStreamAsync(string[] args, Action<string, bool> onOutput, Action<int> onDone)
         {
             var psi = CreatePsStartInfo(args);
             psi.RedirectStandardInput = true;
@@ -179,23 +239,62 @@ namespace ScoopHelper
             {
                 try
                 {
-                    proc.OutputDataReceived += (s, e) =>
-                    {
-                        if (e.Data != null) onLine(AnsiRegex.Replace(e.Data, ""));
-                    };
-                    proc.ErrorDataReceived += (s, e) =>
-                    {
-                        if (e.Data != null) onLine(AnsiRegex.Replace(e.Data, ""));
-                    };
                     proc.Start();
-                    proc.BeginOutputReadLine();
-                    proc.BeginErrorReadLine();
+
+                    Action<System.IO.StreamReader> pump = reader =>
+                    {
+                        var sb = new StringBuilder();
+                        bool replaceNext = false;
+                        var buf = new char[256];
+                        int n;
+                        while ((n = reader.Read(buf, 0, buf.Length)) > 0)
+                        {
+                            for (int i = 0; i < n; i++)
+                            {
+                                char c = buf[i];
+                                if (c == '\r')
+                                {
+                                    if (sb.Length > 0)
+                                    {
+                                        onOutput(AnsiRegex.Replace(sb.ToString(), ""), replaceNext);
+                                        sb.Clear();
+                                        replaceNext = true;
+                                    }
+                                    else
+                                    {
+                                        replaceNext = true;
+                                    }
+                                }
+                                else if (c == '\n')
+                                {
+                                    onOutput(AnsiRegex.Replace(sb.ToString(), ""), replaceNext);
+                                    sb.Clear();
+                                    replaceNext = false;
+                                }
+                                else
+                                {
+                                    sb.Append(c);
+                                }
+                            }
+                            if (sb.Length > 0 && replaceNext)
+                            {
+                                onOutput(AnsiRegex.Replace(sb.ToString(), ""), true);
+                                sb.Clear();
+                            }
+                        }
+                        if (sb.Length > 0)
+                            onOutput(AnsiRegex.Replace(sb.ToString(), ""), replaceNext);
+                    };
+
+                    var tOut = Task.Run(() => pump(proc.StandardOutput));
+                    var tErr = Task.Run(() => pump(proc.StandardError));
+                    Task.WaitAll(tOut, tErr);
                     proc.WaitForExit();
                     onDone(proc.ExitCode);
                 }
                 catch (Exception ex)
                 {
-                    onLine("[执行出错] " + ex.Message);
+                    onOutput("[执行出错] " + ex.Message, false);
                     onDone(1);
                 }
                 finally

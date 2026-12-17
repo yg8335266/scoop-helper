@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -361,19 +362,17 @@ namespace ScoopHelper
 
             Closing += (s, e) =>
             {
-                if (!_isDone) KillProc();
+                if (!_isDone) { _isDone = true; KillProc(); }
             };
 
             Loaded += (s, e) =>
             {
-                _proc = ScoopRunner.RunStreamAsync(
+                _proc = RunWithProgress(
+                    Dispatcher,
+                    _console,
                     args,
-                    line => Dispatcher.BeginInvoke(new Action(() =>
-                    {
-                        _console.AppendText(line + Environment.NewLine);
-                        _console.ScrollToEnd();
-                    })),
-                    code => Dispatcher.BeginInvoke(new Action(() =>
+                    () => _isDone,
+                    code =>
                     {
                         _isDone = true;
                         _closeBtn.IsEnabled = true;
@@ -392,9 +391,101 @@ namespace ScoopHelper
                             _statusBadge.SetResourceReference(TextBlock.ForegroundProperty, "DangerBrush");
                             _statusBorder.SetResourceReference(Border.BackgroundProperty, "DangerSoftBrush");
                         }
-                    }))
+                    }
                 );
             };
+        }
+
+        public static System.Diagnostics.Process RunWithProgress(
+            System.Windows.Threading.Dispatcher dispatcher,
+            TextBox console,
+            string[] args,
+            Func<bool> isStopped,
+            Action<int> onDone)
+        {
+            System.Threading.Timer progTimer = null;
+            long targetBytes = 0;
+            DateTime dlStartUtc = DateTime.UtcNow;
+            bool hasShownProgLine = false;
+
+            Action stopProg = () =>
+            {
+                targetBytes = 0;
+                hasShownProgLine = false;
+                if (progTimer != null) { try { progTimer.Dispose(); } catch { } progTimer = null; }
+            };
+
+            return ScoopRunner.RunStreamAsync(
+                args,
+                (line, replaceLast) => dispatcher.BeginInvoke(new Action(() =>
+                {
+                    var dlMatch = System.Text.RegularExpressions.Regex.Match(line ?? "", @"^Downloading\s+\S+\s+\(([^)]+)\)\.\.\.");
+                    if (dlMatch.Success)
+                    {
+                        AppendConsoleLine(console, line, replaceLast);
+                        targetBytes = ScoopRunner.ParseSizeBytes(dlMatch.Groups[1].Value);
+                        dlStartUtc = DateTime.UtcNow.AddSeconds(-2);
+                        hasShownProgLine = false;
+                        var cacheDir = ScoopRunner.GetCacheDir();
+                        if (targetBytes > 0 && !string.IsNullOrEmpty(cacheDir) && progTimer == null)
+                        {
+                            progTimer = new System.Threading.Timer(_ =>
+                            {
+                                if (targetBytes <= 0 || isStopped()) return;
+                                try
+                                {
+                                    var newest = new System.IO.DirectoryInfo(cacheDir)
+                                        .GetFiles()
+                                        .Where(f => f.CreationTimeUtc >= dlStartUtc || f.LastWriteTimeUtc >= dlStartUtc)
+                                        .OrderByDescending(f => f.CreationTimeUtc)
+                                        .FirstOrDefault();
+                                    if (newest != null)
+                                    {
+                                        long cur = new System.IO.FileInfo(newest.FullName).Length;
+                                        int pct = (int)Math.Min(100, Math.Round(cur * 100.0 / targetBytes));
+                                        string msg = string.Format("下载进度：{0} / {1} ({2}%)",
+                                            ScoopRunner.FormatBytes(cur), ScoopRunner.FormatBytes(targetBytes), pct);
+                                        dispatcher.BeginInvoke(new Action(() =>
+                                        {
+                                            if (targetBytes <= 0 || isStopped()) return;
+                                            AppendConsoleLine(console, msg, hasShownProgLine);
+                                            hasShownProgLine = true;
+                                        }));
+                                    }
+                                }
+                                catch { }
+                            }, null, 300, 300);
+                        }
+                    }
+                    else
+                    {
+                        if (!replaceLast && targetBytes > 0) stopProg();
+                        AppendConsoleLine(console, line, replaceLast);
+                    }
+                })),
+                code => dispatcher.BeginInvoke(new Action(() =>
+                {
+                    stopProg();
+                    onDone(code);
+                }))
+            );
+        }
+
+        public static void AppendConsoleLine(TextBox tb, string line, bool replaceLast)
+        {
+            if (replaceLast && tb.Text.Length > 0)
+            {
+                var txt = tb.Text;
+                int end = txt.EndsWith(Environment.NewLine) ? txt.Length - Environment.NewLine.Length : txt.Length;
+                int prevNl = txt.LastIndexOf('\n', Math.Max(0, end - 1));
+                int start = prevNl >= 0 ? prevNl + 1 : 0;
+                tb.Text = txt.Substring(0, start) + line + Environment.NewLine;
+            }
+            else
+            {
+                tb.AppendText(line + Environment.NewLine);
+            }
+            tb.ScrollToEnd();
         }
 
         private void SendInput()

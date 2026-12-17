@@ -801,18 +801,18 @@ namespace ScoopHelper
             _searchLogTitle.Text = logHeader + " — 正在执行...";
             _searchLogConsole.Text = "> " + ScoopRunner.FormatCommand(dlg.FinalArgs) + Environment.NewLine + Environment.NewLine;
 
-            ScoopRunner.RunStreamAsync(
+            bool inlineDone = false;
+            OutputDialog.RunWithProgress(
+                Dispatcher,
+                _searchLogConsole,
                 dlg.FinalArgs,
-                line => Dispatcher.BeginInvoke(new Action(() =>
+                () => inlineDone,
+                code =>
                 {
-                    _searchLogConsole.AppendText(line + Environment.NewLine);
-                    _searchLogConsole.ScrollToEnd();
-                })),
-                code => Dispatcher.BeginInvoke(new Action(() =>
-                {
+                    inlineDone = true;
                     _searchLogTitle.Text = logHeader + (code == 0 ? "（执行完成）" : "（结束，状态码 " + code + "）");
                     var t = RefreshOverviewAsync();
-                }))
+                }
             );
         }
 
@@ -1128,10 +1128,9 @@ namespace ScoopHelper
 
             ScoopRunner.RunStreamAsync(
                 dlg.FinalArgs,
-                line => Dispatcher.BeginInvoke(new Action(() =>
+                (line, replaceLast) => Dispatcher.BeginInvoke(new Action(() =>
                 {
-                    _cacheConsole.AppendText(line + Environment.NewLine);
-                    _cacheConsole.ScrollToEnd();
+                    OutputDialog.AppendConsoleLine(_cacheConsole, line, replaceLast);
                 })),
                 code => Dispatcher.BeginInvoke(new Action(() =>
                 {
@@ -1431,14 +1430,38 @@ namespace ScoopHelper
 
             _allApps.Clear();
             _allApps.AddRange(ScoopRunner.ParseApps(tList.Result.Stdout));
+            int remainingUpdates = 0;
             foreach (var app in _allApps)
             {
                 StatusItem st;
-                if (_statusMap.TryGetValue(app.Name, out st) && !string.IsNullOrEmpty(st.Latest) && st.Latest != st.Installed)
+                if (_statusMap.TryGetValue(app.Name, out st) && !string.IsNullOrEmpty(st.Latest))
                 {
-                    app.HasUpdate = true;
-                    app.LatestVersion = st.Latest;
-                    app.StatusText = "可更新 → " + st.Latest;
+                    if (st.Latest != app.Version)
+                    {
+                        app.HasUpdate = true;
+                        app.LatestVersion = st.Latest;
+                        app.StatusText = "可更新 → " + st.Latest;
+                        remainingUpdates++;
+                    }
+                    else
+                    {
+                        _statusMap.Remove(app.Name);
+                    }
+                }
+            }
+            if (_statusBanner.Visibility == Visibility.Visible)
+            {
+                if (remainingUpdates > 0)
+                {
+                    _statusBanner.SetResourceReference(Border.BackgroundProperty, "WarningSoftBrush");
+                    _statusBannerText.SetResourceReference(TextBlock.ForegroundProperty, "WarningBrush");
+                    _statusBannerText.Text = "检查完成：发现 " + remainingUpdates + " 个软件有新版本可更新！";
+                }
+                else if (_statusMap.Count == 0)
+                {
+                    _statusBanner.SetResourceReference(Border.BackgroundProperty, "SuccessSoftBrush");
+                    _statusBannerText.SetResourceReference(TextBlock.ForegroundProperty, "SuccessBrush");
+                    _statusBannerText.Text = "检查完成：您当前所有软件均已是最新版本！";
                 }
             }
 
